@@ -1,8 +1,9 @@
-#!/usr/bin/with-contenv bashio
+#!/command/with-contenv bashio
 # ==============================================================================
-# Example App - service stop hook
+# 示例应用 - 服务停止钩子 / Example App - service stop hook
+# s6 调用本脚本时会传入服务的退出码 $1。
 # s6 calls this with the service exit code as $1.
 # ==============================================================================
 declare exit_code=${1}
 
-bashio::log.info "Example App stopped with exit code ${exit_code}"
+bashio::log.info "示例应用已停止，退出码 ${exit_code} / Example App stopped with exit code ${exit_code}"

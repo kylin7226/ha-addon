@@ -1,17 +1,17 @@
-# Home Assistant App: Example App
+简体中文 | [English](README.en.md)
 
-A minimal but complete starting point for building your own Home Assistant app
-(formerly called add-on).
+# Home Assistant 应用：示例应用
 
-It demonstrates the pieces almost every app needs:
+一个最小但完整可运行的 Home Assistant 应用（旧称 add-on）起点模板。
 
-- a container image built from the official Home Assistant base image
-- an s6-overlay service that reads user options with bashio
-- a web UI served on port 8099, available in the sidebar through ingress
-- options with validation and translated labels
-- a GitHub Actions workflow that builds and publishes a multi-arch image
+它把几乎每个应用都会用到的东西都串起来了：
 
-Use it as a template: rename the folder, change `slug`, `name` and `version` in
-`config.yaml`, then replace the nginx demo with your own program.
+- 基于 Home Assistant 官方基础镜像构建的容器镜像
+- 用 s6-overlay 托管服务，用 bashio 读取用户选项
+- 8099 端口的 Web 界面，并通过 ingress 嵌进侧边栏
+- 带校验、带中英文标签的选项
+- 自动构建 amd64 / aarch64 多架构镜像的 GitHub Actions 工作流
 
-See [DOCS.md](DOCS.md) for installation and configuration details.
+把它当模板用：改掉 `config.yaml` 里的 `slug`、`name`、`version`，再把 nginx 演示换成你自己的程序即可。
+
+安装与配置说明见 [DOCS.md](DOCS.md)。

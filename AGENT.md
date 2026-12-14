@@ -1,3 +1,5 @@
+简体中文 | [English](AGENT.en.md)
+
 # AGENT.md
 
 本文件是本仓库的开发约定，供人类开发者和 AI Agent 共同遵守。
@@ -17,7 +19,33 @@
 
 ---
 
-## 1. 项目性质
+## 0. 版本对齐（当前基线）
+
+| 项 | 当前值 | 说明 |
+| --- | --- | --- |
+| Home Assistant | `2026.12` | `config.yaml` 的 `homeassistant: "2026.12.0"` 是最低 Core 版本，低于它 Supervisor 拒绝安装 |
+| 基础镜像 | `ghcr.io/home-assistant/base:3.24` | Alpine 3.24，对应 `home-assistant/docker-base` 当前主线 |
+| s6-overlay | 3.2.x | shebang 用 `#!/command/with-contenv bashio`（新路径，`/usr/bin/with-contenv` 仅剩兼容软链） |
+| builder actions | `2026.09.0` | CI 里的 `home-assistant/builder/actions/*` |
+
+升级基线时同步改这三处，并在 `CHANGELOG.md` 记一条。**不要**只改 `homeassistant` 而不改基础镜像——两者不一致时最容易出现"构建通过、运行报错"。
+
+---
+
+## 1. 语言规范
+
+本仓库以**中文为主、中英双语**：
+
+- 仓库级长文档：`README.md` / `AGENT.md` 为中文，英文版为同名 `.en.md`，两版顶部互相加一行语言导航。
+- 商店内文件：`example_app/README.md`、`DOCS.md`、`CHANGELOG.md` 只能是一个文件（Supervisor 只读这一个），因此**同文件内中文在前、英文在后**，用 `---` 分隔，并用 `<a id="zh"></a>` / `<a id="en"></a>` 做锚点。
+- 选项标签：`translations/zh-Hans.yaml` + `translations/en.yaml`。语言代码用 `zh-Hans`（不是 `zh-CN`），繁体可另加 `zh-Hant.yaml`。
+- `config.yaml` 的 `name` / `description` **不支持翻译**，只能写一个字符串，因此用中文在前、英文在后的单行双语写法。
+- 代码注释、日志：关键处中英各一行，日志用 `中文 / English` 单行格式。
+- 新增或修改中文文档时，同步更新对应的 `.en.md`；两版不一致比只有中文更糟。
+
+---
+
+## 2. 项目性质
 
 这是一个 **Home Assistant app 仓库**（repository），不是 Home Assistant 集成（integration）。
 
@@ -30,13 +58,13 @@
 
 ---
 
-## 2. 目录结构
+## 3. 目录结构
 
 ```text
 .
 ├── repository.yaml              # 仓库元数据（必需，仓库根目录）
-├── README.md                    # 仓库首页：安装方式 + app 列表
-├── AGENT.md                     # 本文件
+├── README.md / README.en.md     # 仓库首页：安装方式 + app 列表
+├── AGENT.md / AGENT.en.md       # 本文件
 ├── LICENSE
 ├── .devcontainer.json           # Supervisor 开发容器
 ├── .github/workflows/build.yaml # 多架构镜像构建与发布
@@ -46,10 +74,10 @@
     ├── rootfs/                  # 约定目录，Dockerfile 里 COPY rootfs /
     │   ├── etc/services.d/<slug>/{run,finish}
     │   └── etc/nginx/http.d/default.conf
-    ├── translations/en.yaml     # 选项与端口的多语言标签
-    ├── README.md                # 商店里的简介
-    ├── DOCS.md                  # app 页面的 Documentation 标签
-    ├── CHANGELOG.md             # 有更新时展示
+    ├── translations/{zh-Hans,en}.yaml
+    ├── README.md / README.en.md # 商店里的简介
+    ├── DOCS.md                  # app 页面的 Documentation 标签（中英同文件）
+    ├── CHANGELOG.md             # 有更新时展示（中英同文件）
     ├── icon.png                 # 128x128 正方形
     └── logo.png                 # 250x100 宽版
 ```
@@ -62,18 +90,18 @@
 
 ---
 
-## 3. `config.yaml` 硬性规则
+## 4. `config.yaml` 硬性规则
 
 Supervisor 使用固定 schema 校验，**无法识别的键会被静默忽略**（不报错、不警告），拼错一个字母就等于没写。
 
 必填：
 
 ```yaml
-name: Example App          # 商店显示名
-version: "1.0.0"           # 必须加引号！否则 1.10 会被解析成浮点数 1.1
-slug: example_app          # 唯一 ID，安装后改动等于换了一个新 app
-description: ...           # 商店简介，一句话
-arch: [aarch64, amd64]     # 与 CI 的 ARCHITECTURES 保持一致
+name: 示例应用 Example App  # 商店显示名，单行双语
+version: "1.1.0"            # 必须加引号！否则 1.10 会被解析成浮点数 1.1
+slug: example_app           # 唯一 ID，安装后改动等于换了一个新 app
+description: ...            # 商店简介，一句话，单行双语
+arch: [aarch64, amd64]      # 与 CI 的 ARCHITECTURES 保持一致
 ```
 
 易踩的关键点：
@@ -82,8 +110,9 @@ arch: [aarch64, amd64]     # 与 CI 的 ARCHITECTURES 保持一致
 | --- | --- |
 | `version` | 字符串，加引号；同时是镜像 tag，必须符合 tag 语法 |
 | `slug` | **安装后不要改**。改了 Supervisor 视为新 app，原 `/data` 与备份不再关联 |
+| `homeassistant` | 最低 Core 版本，如 `"2026.12.0"`；只写 `2026.12` 也行，但建议写全三段 |
 | `init` | 使用官方 base 镜像（自带 s6-overlay）时必须 `false`，否则双 init 导致启动异常 |
-| `image` | 写了就只拉镜像、不在设备上构建；没写就由 Supervisor 在设备上构建。二选一，见第 5 节 |
+| `image` | 写了就只拉镜像、不在设备上构建；没写就由 Supervisor 在设备上构建。二选一，见第 6 节 |
 | `ports` | `"容器端口/协议": 主机端口`；主机端口写 `null` 表示默认关闭、用户可开 |
 | `ingress_port` | 容器内 Web 服务真实监听端口，必须与应用实际监听一致；`0` 表示自动分配，此时禁止再暴露 62000–65500 的端口 |
 | `map` | 只申请真正需要的目录；`share:rw` 之类写法，`read_only` 默认 true，需要写必须显式 `rw` |
@@ -94,10 +123,11 @@ arch: [aarch64, amd64]     # 与 CI 的 ARCHITECTURES 保持一致
 
 ---
 
-## 4. 运行时约定
+## 5. 运行时约定
 
 - 镜像基于 `ghcr.io/home-assistant/base`（Alpine + s6-overlay + bashio）。
 - 进程模型：`/etc/services.d/<name>/run` 是服务入口，必须用 `exec` 让主进程留在前台，交给 s6 监管。
+- 脚本首行固定：`#!/command/with-contenv bashio`，并加 `set -e`。
 - 读配置统一用 bashio，不要自己 `jq /data/options.json`：
 
 ```bash
@@ -106,13 +136,12 @@ if bashio::var.true "${flag}"; then ... fi          # 布尔判断
 bashio::log.info "..."                              # 日志进 Supervisor 日志
 ```
 
-- 脚本头部固定：`#!/usr/bin/with-contenv bashio`，并加 `set -e`。
 - 应用私有数据写 `/data`（持久化、随备份保存）；共享文件写 `/share`。
 - 不要把密钥、token 写进镜像或提交到 git，用 `options` 让用户填。
 
 ---
 
-## 5. 构建与发布
+## 6. 构建与发布
 
 两种模式，**不要同时依赖**：
 
@@ -132,13 +161,13 @@ CI（`.github/workflows/build.yaml`）：
 
 - 触发：push 到 `main`（限 `example_app/**`）、发布 release、手动 `workflow_dispatch`。
 - 流程：读 `config.yaml` 的 `version` → 生成 amd64/aarch64 矩阵 → 逐架构构建 → 合并 multi-arch manifest。
-- 权限：`packages: write` + `id-token: write`（Cosign 签名）。首次发布后到 GitHub Packages 里把镜像设为 public，否则 HA 拉取会 401。
+- 权限：`packages: write` + `id-token: write`（Cosign 签名）。
 - 新增 app 时：复制 job，或把 `APP` / `IMAGE_NAME` / labels 改成矩阵变量。
 
 本地验证（有 Docker 时）：
 
 ```bash
-docker buildx build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.23 \
+docker buildx build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.24 \
   -t example_app:dev ./example_app --load
 docker run --rm -e SUPERVISOR_TOKEN=dummy -v "$PWD/data:/data" -p 8099:8099 example_app:dev
 ```
@@ -147,22 +176,23 @@ docker run --rm -e SUPERVISOR_TOKEN=dummy -v "$PWD/data:/data" -p 8099:8099 exam
 
 ---
 
-## 6. 修改流程（Agent 必读）
+## 7. 修改流程（Agent 必读）
 
 改任何 app 前：
 
-1. 读该 app 的 `config.yaml`，确认 `slug`、`version`、`arch`、`image` 的现状。
+1. 读该 app 的 `config.yaml`，确认 `slug`、`version`、`arch`、`image`、`homeassistant` 的现状。
 2. 只改被要求的部分。**不要顺手改 `slug`、`arch`、目录名**，这些会改变用户侧行为。
 3. 行为有变化时，`version` 递增，并在 `CHANGELOG.md` 顶部加同版本条目（`version` 与 CHANGELOG 必须一致）。
-4. 涉及用户可见配置的改动，同步更新 `options`/`schema`、`translations/en.yaml`、`DOCS.md` 三处。
-5. 新增端口或改端口，同步 `ports`、`ports_description` 或 `translations`、`DOCS.md`。
+4. 涉及用户可见配置的改动，同步更新 `options`/`schema`、`translations/zh-Hans.yaml`、`translations/en.yaml`、`DOCS.md` 四处。
+5. 新增端口或改端口，同步 `ports`、`translations/*.yaml` 的 `network`、`DOCS.md`。
 6. 改完自检：
 
 ```bash
 python3 -c "import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" \
-  repository.yaml example_app/config.yaml example_app/translations/en.yaml \
+  repository.yaml example_app/config.yaml \
+  example_app/translations/en.yaml example_app/translations/zh-Hans.yaml \
   .github/workflows/build.yaml
-shellcheck example_app/rootfs/etc/services.d/example_app/run || true
+bash -n example_app/rootfs/etc/services.d/example_app/run
 find example_app/rootfs -type f -perm -u+x
 ```
 
@@ -171,23 +201,26 @@ find example_app/rootfs -type f -perm -u+x
 
 ---
 
-## 7. 常见故障对照
+## 8. 常见故障对照
 
 | 现象 | 原因 |
 | --- | --- |
 | 商店里看不到仓库 | 根目录缺 `repository.yaml`，或 `name` 为空 |
+| 提示版本不兼容、装不上 | `homeassistant` 写的是比当前系统更高的版本 |
 | 安装时一直转圈 / 构建失败 | `Dockerfile` 路径错、`arch` 与镜像不匹配、`BUILD_FROM` 未由 builder 注入 |
 | 启动后立刻退出 | `run` 脚本没有 `exec` 前台进程；或 `init` 仍为 `true` |
+| 报 `with-contenv: not found` | shebang 用了旧路径 `/usr/bin/with-contenv`，改成 `/command/with-contenv` |
 | 日志里没有自己的输出 | 用了 `echo` 而非 `bashio::log.*`，输出没进 Supervisor |
 | 侧边栏打开 502 | `ingress_port` 与应用实际监听端口不一致 |
 | 选项改了没生效 | `schema` 里没声明该键，或键名拼错（静默忽略） |
+| 选项标签还是英文 | 缺 `translations/zh-Hans.yaml`，或文件名写成了 `zh-CN` |
 | 更新后数据丢失 | 改了 `slug`，或数据写到了 `/data` 之外 |
 | 装完权限不足 | 需要 `hassio_api` / `devices` / `uart` 等未在 `config.yaml` 申请 |
 | 拉镜像 401 | ghcr 包仍为 private，或 `version` 未递增导致 tag 不存在 |
 
 ---
 
-## 8. 新增一个 app
+## 9. 新增一个 app
 
 ```bash
 cp -r example_app my_app
@@ -198,6 +231,6 @@ cp -r example_app my_app
 1. `config.yaml`：改 `name`、`slug`、`version`、`description`、`url`，按需删改 `ports` / `map` / `options`。
 2. 目录名改成与 `slug` 相同。
 3. `rootfs/etc/services.d/` 下的服务目录改名，`run` 里换成自己的启动命令。
-4. `translations/en.yaml`、`README.md`、`DOCS.md`、`CHANGELOG.md` 跟着改。
-5. 根 `README.md` 的 app 表格加一行。
+4. `translations/*.yaml`、`README.md` / `README.en.md`、`DOCS.md`、`CHANGELOG.md` 跟着改。
+5. 根 `README.md` 与 `README.en.md` 的 app 表格各加一行。
 6. 在 `build.yaml` 里补一个构建 job（或扩展矩阵）。

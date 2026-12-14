@@ -1,51 +1,54 @@
-# Kylin's Home Assistant Apps
+简体中文 | [English](README.en.md)
 
-A repository of Home Assistant apps (add-ons) for [Home Assistant OS](https://www.home-assistant.io/hassio/).
+# Kylin 的 Home Assistant 应用仓库
 
-## Add this repository to Home Assistant
+这里收集我为 [Home Assistant OS](https://www.home-assistant.io/hassio/) 写的应用（旧称 add-on）。
 
-1. Go to **Settings** → **Apps** → **App store**.
-2. Open the three-dot menu and choose **Repositories**.
-3. Paste `https://github.com/kylin7226/ha-addon` and add it.
-4. Install any app from the store.
+> 需要 Home Assistant **2026.12** 或更高版本。
 
-## Apps
+## 把这个仓库加到 Home Assistant
 
-| App | Description | Architectures |
+1. 打开 **设置** → **应用** → **应用商店**。
+2. 点击右上角三个点，选择 **仓库**。
+3. 粘贴 `https://github.com/kylin7226/ha-addon` 并添加。
+4. 回到商店安装需要的应用。
+
+## 应用列表
+
+| 应用 | 说明 | 架构 |
 | --- | --- | --- |
-| [Example App](example_app/) | Template app with a web UI, options, ingress and a build pipeline. | `amd64`, `aarch64` |
+| [示例应用](example_app/) | 带 Web UI、选项、ingress 与自动构建的模板应用。 | `amd64`、`aarch64` |
 
-## Repository layout
+## 仓库结构
 
 ```text
 .
-├── repository.yaml            # tells the Supervisor this is an app repository
-├── AGENT.md                   # conventions for humans and AI agents working here
-├── example_app/               # one folder per app, folder name = slug
-│   ├── config.yaml            # required: app metadata, options, network, permissions
-│   ├── Dockerfile             # required when the app is built locally
-│   ├── rootfs/                # copied into the image with `COPY rootfs /`
-│   ├── translations/          # translated option labels
-│   ├── README.md              # short intro shown in the store
-│   ├── DOCS.md                # the Documentation tab
-│   ├── CHANGELOG.md           # shown when an update is available
-│   ├── icon.png               # 128x128 square icon
-│   └── logo.png               # wide logo for the app page
-└── .github/workflows/         # builds and publishes multi-arch images
+├── repository.yaml            # 告诉 Supervisor 这是一个应用仓库
+├── AGENT.md                   # 开发约定（中文，英文版见 AGENT.en.md）
+├── example_app/               # 一个应用一个目录，目录名即 slug
+│   ├── config.yaml            # 必需：元数据、选项、网络、权限
+│   ├── Dockerfile             # 本地构建时必需
+│   ├── rootfs/                # 通过 COPY rootfs / 打进镜像
+│   ├── translations/          # 选项标签的中英文翻译
+│   ├── README.md              # 商店里的简介
+│   ├── DOCS.md                # 应用页面的「文档」标签
+│   ├── CHANGELOG.md           # 有更新时展示
+│   ├── icon.png               # 128x128 方形图标
+│   └── logo.png               # 250x100 宽版 Logo
+└── .github/workflows/         # 构建并发布多架构镜像
 ```
 
-## Development
+## 开发
 
-Read [AGENT.md](AGENT.md) first: it documents the file contract, the option
-schema rules, versioning, and how to test an app before publishing.
+先读 [AGENT.md](AGENT.md)：里面写了文件契约、`config.yaml` 的硬性规则、版本发布流程和常见故障对照表。
 
-Quick start for a new app:
+快速新建一个应用：
 
 ```bash
 cp -r example_app my_new_app
-# then edit my_new_app/config.yaml: name, slug, version, description
+# 然后改 my_new_app/config.yaml 里的 name、slug、version、description
 ```
 
-## License
+## 许可
 
 [MIT](LICENSE)

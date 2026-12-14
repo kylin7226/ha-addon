@@ -1,0 +1,11 @@
+# 简体中文选项标签。文件名使用 Home Assistant 的语言代码 zh-Hans。
+# Simplified Chinese labels. The file name is the Home Assistant language code.
+configuration:
+  message:
+    name: 首页标题
+    description: 显示在应用网页顶部的大标题文字。
+  show_system_info:
+    name: 显示系统信息
+    description: 在网页上显示容器架构和本次启动时间。
+network:
+  8099/tcp: Web 界面端口（使用 ingress 时无需开启）。
