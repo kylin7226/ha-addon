@@ -143,12 +143,12 @@ bashio::log.info "..."                              # 日志进 Supervisor 日�
 
 ## 6. 构建与发布
 
-两种模式，**不要同时依赖**：
+三种模式，一个 app 只能选一种：
 
 **A. 设备本地构建（默认，适合开发）**
 `config.yaml` 不写 `image`。用户安装时 Supervisor 在本机构建 `Dockerfile`，改代码后重新构建即可。
 
-**B. 预构建镜像（适合发布）**
+**B. 预构建镜像（自己构建，适合发布）**
 CI 构建并推送 `ghcr.io/kylin7226/<image>`，`config.yaml` 写：
 
 ```yaml
@@ -156,6 +156,16 @@ image: "ghcr.io/kylin7226/ha-addon-example-app"
 ```
 
 tag 自动取 `version`，所以**发新版本必须同时改 `version`**，否则会一直拉到旧镜像。
+
+**C. 直接使用上游镜像（不构建）**
+`frigate_rk3588` 用的是这种：`image` 指向上游仓库，`version` 直接等于上游 tag。镜像引用是 `image + ":" + version`，所以当上游用带后缀的 tag（如 `0.18.4-rk`）时，`version` 也必须带同样的后缀，否则会拉到错误的镜像。
+
+```yaml
+image: ghcr.io/blakeblackshear/frigate
+version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
+```
+
+这种 app 不需要 Dockerfile，也不需要 CI 构建；升级时改 `version` 即可。上游发新版后要手动跟进。
 
 CI（`.github/workflows/build.yaml`）：
 
@@ -207,6 +217,8 @@ find example_app/rootfs -type f -perm -u+x
 | --- | --- |
 | 商店里看不到仓库 | 根目录缺 `repository.yaml`，或 `name` 为空 |
 | 提示版本不兼容、装不上 | `homeassistant` 写的是比当前系统更高的版本 |
+| 启动即退出、日志报权限不足 | 用了 `full_access: true` 却没在应用页面关闭「保护模式」 |
+| 在 amd64 上装不了 | `arch` 只有 `aarch64`（Rockchip 专属 app 属正常） |
 | 安装时一直转圈 / 构建失败 | `Dockerfile` 路径错、`arch` 与镜像不匹配、`BUILD_FROM` 未由 builder 注入 |
 | 启动后立刻退出 | `run` 脚本没有 `exec` 前台进程；或 `init` 仍为 `true` |
 | 报 `with-contenv: not found` | shebang 用了旧路径 `/usr/bin/with-contenv`，改成 `/command/with-contenv` |

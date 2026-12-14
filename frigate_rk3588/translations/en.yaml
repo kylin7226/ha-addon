@@ -1,0 +1,15 @@
+configuration:
+  plus_api_key:
+    name: Frigate+ API key
+    description: Key from a Frigate+ subscription, used to download enhanced models. Optional.
+  go2rtc_allow_arbitrary_exec:
+    name: Allow arbitrary go2rtc exec
+    description: Advanced. Lets go2rtc run arbitrary commands; enable only if you understand the risk.
+network:
+  8555/tcp: WebRTC over TCP
+  8555/udp: WebRTC over UDP
+  8554/tcp: RTSP restream
+  8971/tcp: Authenticated web interface
+  5000/tcp: Unauthenticated web interface (not required for ingress)
+  1984/tcp: go2rtc API
+  1935/tcp: RTMP

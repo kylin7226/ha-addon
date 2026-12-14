@@ -1,0 +1,16 @@
+# 简体中文标签。文件名使用 Home Assistant 语言代码 zh-Hans。
+configuration:
+  plus_api_key:
+    name: Frigate+ API 密钥
+    description: 订阅 Frigate+ 后获取的密钥，用于下载增强模型。可留空。
+  go2rtc_allow_arbitrary_exec:
+    name: 允许 go2rtc 任意命令
+    description: 高级选项。允许 go2rtc 执行任意命令，仅在明确知道风险时开启。
+network:
+  8555/tcp: WebRTC（TCP）
+  8555/udp: WebRTC（UDP）
+  8554/tcp: RTSP 转发
+  8971/tcp: 需要认证的 Web 界面
+  5000/tcp: 免认证 Web 界面（使用 ingress 时不需要）
+  1984/tcp: go2rtc API
+  1935/tcp: RTMP

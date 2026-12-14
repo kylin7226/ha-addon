@@ -1,0 +1,93 @@
+# https://contributors.home-assistant.io/apps/reference/configuration/
+name: Frigate (RK3588)
+# 注意：version 同时是镜像 tag。上游为 Rockchip 单独发布了 -rk 后缀的镜像，
+# 因此这里必须带 -rk 后缀，否则会拉到不支持 RKNPU 的普通镜像。
+# `version` doubles as the image tag; upstream publishes a `-rk` image for
+# Rockchip, so the suffix is mandatory here.
+version: "0.18.4-rk"
+slug: frigate_rk3588
+description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
+url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
+
+# 直接使用上游预构建镜像，不在设备上构建。
+# 拉取地址 = image + ":" + version = ghcr.io/blakeblackshear/frigate:0.18.4-rk
+# Pull the upstream prebuilt image; the reference is image + ":" + version.
+image: ghcr.io/blakeblackshear/frigate
+
+# Rockchip 只存在于 arm64 平台。
+# Rockchip boards are arm64 only.
+arch:
+  - aarch64
+
+homeassistant: "2026.12.0"
+
+breaking_versions:
+  - 0.18.0
+  - 0.17.0
+  - 0.16.0
+  - 0.15.0
+  - 0.14.0
+
+panel_icon: mdi:cctv
+panel_title: Frigate
+panel_admin: false
+
+init: false
+startup: application
+boot: auto
+
+webui: "http://[HOST]:[PORT:5000]/"
+watchdog: "http://[HOST]:[PORT:5000]/"
+
+ingress: true
+ingress_port: 5000
+ingress_entry: /
+
+ports:
+  8555/tcp: 8555
+  8555/udp: 8555
+  8554/tcp: null
+  8971/tcp: null
+  5000/tcp: null
+  1984/tcp: null
+  1935/tcp: null
+
+host_network: false
+tmpfs: true
+video: true
+
+# 关键：RKMPP 硬解和 RKNPU 检测都需要访问 /dev/dri、/dev/mpp_service、
+# /dev/rga、/dev/dma_heap 等节点。这些 Rockchip 专有节点不一定在 Home
+# Assistant 的硬件数据库里，用 devices 白名单可能被静默跳过，因此这里用
+# full_access 一次性放开（等同于 --privileged）。
+# 代价：必须在应用页面关闭「保护模式」，否则应用无法启动。
+#
+# RKMPP decode and RKNPU detection need /dev/dri, /dev/mpp_service, /dev/rga
+# and /dev/dma_heap. Those Rockchip-specific nodes are not guaranteed to be in
+# the Home Assistant hardware database, so an allowlist via `devices` can be
+# silently skipped. full_access grants everything (same as --privileged).
+# Trade-off: the user must turn off "Protection mode" on the app page.
+full_access: true
+
+# 与上游要求的 apparmor=unconfined 对应。
+# Maps to apparmor=unconfined, which upstream Frigate requires.
+apparmor: false
+
+privileged:
+  - PERFMON
+
+homeassistant_api: true
+hassio_api: true
+
+services:
+  - "mqtt:want"
+
+map:
+  - "media:rw"
+  - "app_config:rw"
+  - "homeassistant_config:rw"
+  - "ssl"
+
+schema:
+  plus_api_key: password?
+  go2rtc_allow_arbitrary_exec: str?

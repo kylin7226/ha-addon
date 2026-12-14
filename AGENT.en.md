@@ -163,13 +163,13 @@ bashio::log.info "..."                              # goes to the Supervisor log
 
 ## 6. Build and release
 
-Two modes, **do not depend on both**:
+Three modes; an app picks exactly one:
 
 **A. Local build on the device (default, best for development)**
 No `image` key. The Supervisor builds the `Dockerfile` on the device at install
 time; rebuild after changing code.
 
-**B. Prebuilt image (best for releases)**
+**B. Prebuilt image (built by you, best for releases)**
 CI pushes to `ghcr.io/kylin7226/<image>`, and `config.yaml` gets:
 
 ```yaml
@@ -178,6 +178,20 @@ image: "ghcr.io/kylin7226/ha-addon-example-app"
 
 The tag is the `version`, so **a new release must bump `version`** or users keep
 pulling the old image.
+
+**C. Use an upstream image as-is (no build)**
+`frigate_rk3588` does this: `image` points at the upstream registry and `version`
+equals the upstream tag. The reference is `image + ":" + version`, so when
+upstream uses a suffixed tag such as `0.18.4-rk`, `version` must carry the same
+suffix or you pull the wrong image.
+
+```yaml
+image: ghcr.io/blakeblackshear/frigate
+version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
+```
+
+These apps need no Dockerfile and no CI build; bump `version` to upgrade. You do
+have to follow upstream releases yourself.
 
 CI (`.github/workflows/build.yaml`):
 
@@ -236,6 +250,8 @@ find example_app/rootfs -type f -perm -u+x
 | --- | --- |
 | Repository not listed in the store | Missing `repository.yaml` at the root, or empty `name` |
 | "Incompatible version", won't install | `homeassistant` is higher than the running system |
+| Exits immediately with permission errors | `full_access: true` but "Protection mode" is still on |
+| Won't install on amd64 | `arch` is `aarch64` only (expected for Rockchip-only apps) |
 | Install spins forever / build fails | Wrong `Dockerfile` path, `arch` mismatch, `BUILD_FROM` not injected by the builder |
 | Exits immediately after start | `run` does not `exec` a foreground process, or `init` is still `true` |
 | `with-contenv: not found` | Old shebang `/usr/bin/with-contenv`; use `/command/with-contenv` |

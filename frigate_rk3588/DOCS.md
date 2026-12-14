@@ -1,0 +1,263 @@
+# Frigate (RK3588)
+
+![Supports aarch64 Architecture][aarch64-shield]
+
+[中文](#zh) | [English](#en)
+
+<a id="zh"></a>
+
+## 中文
+
+在 RK3588 上运行的 Frigate。它直接使用上游为 Rockchip 构建的 `-rk` 镜像，用板载 **RKNPU** 做目标检测，用 **RKMPP** 做视频硬解，不占用 CPU。
+
+本应用只做三件事：把镜像拉下来、把 Rockchip 的设备权限开够、把 Frigate 需要的目录挂进去。Frigate 本身的配置仍然写在它自己的 `config.yml` 里。
+
+### 和官方 Frigate 应用的差别
+
+| 项 | 官方 Frigate | 本应用 |
+| --- | --- | --- |
+| 镜像 | `frigate:0.18.4` | `frigate:0.18.4-rk` |
+| 架构 | amd64 + aarch64 | 仅 aarch64 |
+| 权限 | 按设备白名单 | `full_access`（等同 `--privileged`） |
+| 用途 | 通用 / Coral / Hailo | RK3588 的 NPU + 硬解 |
+
+### 前置条件
+
+宿主机必须是带 Rockchip BSP 内核的 arm64 系统（Home Assistant OS on RK3588，或 Armbian 等）。容器里做不了这些，必须先在内核层就绪：
+
+```bash
+# 1. 内核必须带 -rockchip 后缀，5.10 或 6.1
+uname -r
+# 5.10.xxx-rockchip
+
+# 2. 必须同时有 VPU 和 NPU 两个渲染节点
+ls /dev/dri
+# card0  card1  renderD128  renderD129
+#                ^VPU       ^NPU
+
+# 3. NPU 驱动版本，需要 v0.9.2 或更新
+sudo cat /sys/kernel/debug/rknpu/version
+# RKNPU driver: v0.9.2
+```
+
+三条缺任何一条，应用能装能启动，但检测会退回 CPU 或直接报错。
+
+### 安装
+
+1. **设置** → **应用** → **应用商店** → 右上角菜单 → **仓库**，添加 `https://github.com/kylin7226/ha-addon`。
+2. 找到 **Frigate (RK3588)**，点击 **安装**。首次拉取镜像约 1–2 GB。
+3. 安装完成后，在应用页面**关闭「保护模式」**。本应用需要 `full_access`，不关保护模式起不来。
+4. 启动应用，点 **打开 Web UI**（走 ingress，不需要开端口）。
+
+### 配置文件在哪
+
+Frigate 的配置在宿主机的：
+
+```text
+/app_configs/frigate_rk3588/config.yml
+```
+
+用 Samba、SSH 或文件编辑器应用打开即可。第一次启动时 Frigate 会自己生成一个默认 `config.yml`，改完保存后在应用页面点 **重启**。
+
+> 录像默认落在 `/media/frigate`，对应宿主机的 `media` 目录，已经自动挂载。
+
+### 最小可用配置
+
+```yaml
+mqtt:
+  host: 192.168.1.10      # 没有 MQTT 就写 enabled: false
+  user: mqtt
+  password: yourpassword
+
+detectors:
+  rknn:
+    type: rknn            # 用 RKNPU，默认模型首次启动时自动下载
+
+cameras:
+  front:
+    ffmpeg:
+      hwaccel_args: preset-rkmpp    # Rockchip 硬解，必填
+      inputs:
+        - path: rtsp://user:pass@192.168.1.50:554/stream1
+          roles:
+            - detect
+            - record
+    detect:
+      width: 1280
+      height: 720
+      fps: 5
+```
+
+改完重启，日志里应该出现 `rknn` 检测器初始化成功的记录。
+
+### 检测器
+
+RK3588 有 3 个 NPU 核心。摄像头多的时候可以拆成多个检测器，把核心分给不同摄像头：
+
+```yaml
+detectors:
+  rknn_0:
+    type: rknn
+    num_cores: 0
+  rknn_1:
+    type: rknn
+    num_cores: 0
+```
+
+模型缓存在 `config/model_cache/rknn_cache`。升级 Frigate 后建议清空这个目录，让新版本重新下载匹配的模型。
+
+自定义 `.rknn` 模型**不要**放进 `rknn_cache`，直接放 `model_cache` 或它的子目录。
+
+### 硬件解码
+
+`hwaccel_args: preset-rkmpp` 是 Rockchip 专用预设，展开后走 `rkmpp` 解码器。它要求容器能访问 `/dev/mpp_service`、`/dev/dma_heap`、`/dev/rga`，这也是本应用要 `full_access` 的原因。
+
+如果你的摄像头是 H.265，仍然用同一个预设，Frigate 会按流的编码自动选择解码器。
+
+### 常见问题
+
+**应用启动后立刻退出 / 日志报权限错误**
+没关「保护模式」。到应用页面把它关掉再启动。
+
+**日志里没有 rknn，检测走 CPU**
+按上面「前置条件」三条逐一确认。`renderD129` 不存在说明 NPU 驱动没起来。
+
+**`/sys/kernel/debug/rknpu/load` 读不到**
+Home Assistant 的应用无法挂载宿主机的 `/sys`，所以界面里的 NPU 负载可能显示不出来。这只影响统计显示，不影响检测。
+
+**检测很慢**
+确认 `hwaccel_args` 写的是 `preset-rkmpp`；确认摄像头子码流分辨率不要太高（1280×720 足够）；确认没有多个检测器抢同一批核心。
+
+**录像占满磁盘**
+在 Frigate 界面里设置保留天数，或把 `/media/frigate` 指到更大的磁盘。
+
+---
+
+<a id="en"></a>
+
+## English
+
+Frigate running on RK3588. It uses the upstream `-rk` image built for Rockchip, so object detection runs on the on-board **RKNPU** and video decoding uses **RKMPP** instead of the CPU.
+
+This app does only three things: pull the image, grant the Rockchip device access, and mount the folders Frigate needs. Frigate itself is still configured in its own `config.yml`.
+
+### Differences from the official Frigate app
+
+| Item | Official Frigate | This app |
+| --- | --- | --- |
+| Image | `frigate:0.18.4` | `frigate:0.18.4-rk` |
+| Architectures | amd64 + aarch64 | aarch64 only |
+| Privileges | device allowlist | `full_access` (same as `--privileged`) |
+| Target | general / Coral / Hailo | RK3588 NPU + hardware decode |
+
+### Prerequisites
+
+The host must be arm64 with a Rockchip BSP kernel (Home Assistant OS on RK3588, Armbian, and similar). None of this can be done from inside the container:
+
+```bash
+# 1. Kernel must have the -rockchip suffix, 5.10 or 6.1
+uname -r
+# 5.10.xxx-rockchip
+
+# 2. Both the VPU and the NPU render nodes must exist
+ls /dev/dri
+# card0  card1  renderD128  renderD129
+#                ^VPU       ^NPU
+
+# 3. NPU driver version, v0.9.2 or newer
+sudo cat /sys/kernel/debug/rknpu/version
+# RKNPU driver: v0.9.2
+```
+
+If any of the three is missing, the app still installs and starts, but detection falls back to the CPU or fails outright.
+
+### Installation
+
+1. **Settings** → **Apps** → **App store** → menu (top right) → **Repositories**, add `https://github.com/kylin7226/ha-addon`.
+2. Find **Frigate (RK3588)** and click **Install**. The first pull is roughly 1–2 GB.
+3. When it finishes, **turn off "Protection mode"** on the app page. This app needs `full_access` and will not start with protection mode on.
+4. Start the app and click **Open web UI** (through ingress, no port needed).
+
+### Where the config lives
+
+Frigate's config is on the host at:
+
+```text
+/app_configs/frigate_rk3588/config.yml
+```
+
+Open it over Samba, SSH, or a file editor app. On first start Frigate writes a default `config.yml`; edit it, save, then hit **Restart** on the app page.
+
+> Recordings go to `/media/frigate`, which is the host `media` folder and is already mounted.
+
+### Minimal working config
+
+```yaml
+mqtt:
+  host: 192.168.1.10      # use enabled: false if you have no broker
+  user: mqtt
+  password: yourpassword
+
+detectors:
+  rknn:
+    type: rknn            # RKNPU; the default model is downloaded on first start
+
+cameras:
+  front:
+    ffmpeg:
+      hwaccel_args: preset-rkmpp    # Rockchip hardware decode, required
+      inputs:
+        - path: rtsp://user:pass@192.168.1.50:554/stream1
+          roles:
+            - detect
+            - record
+    detect:
+      width: 1280
+      height: 720
+      fps: 5
+```
+
+After a restart the log should show the `rknn` detector starting up.
+
+### Detectors
+
+The RK3588 has three NPU cores. With many cameras, split them across several detectors:
+
+```yaml
+detectors:
+  rknn_0:
+    type: rknn
+    num_cores: 0
+  rknn_1:
+    type: rknn
+    num_cores: 0
+```
+
+Models are cached in `config/model_cache/rknn_cache`. After upgrading Frigate, clear that folder so the new version downloads matching models.
+
+Custom `.rknn` models must **not** go into `rknn_cache`; put them in `model_cache` or a subfolder of it.
+
+### Hardware decoding
+
+`hwaccel_args: preset-rkmpp` is the Rockchip preset and expands to the `rkmpp` decoder. It needs `/dev/mpp_service`, `/dev/dma_heap` and `/dev/rga` inside the container, which is exactly why this app uses `full_access`.
+
+H.265 cameras use the same preset; Frigate picks the decoder based on the stream's codec.
+
+### Troubleshooting
+
+**App exits immediately / permission errors in the log**
+Protection mode is still on. Turn it off on the app page and start again.
+
+**No rknn in the log, detection runs on CPU**
+Re-check the three prerequisites above. A missing `renderD129` means the NPU driver is not up.
+
+**Cannot read `/sys/kernel/debug/rknpu/load`**
+Home Assistant apps cannot mount the host `/sys`, so NPU load may not show in the UI. This only affects the stats display, not detection.
+
+**Detection is slow**
+Confirm `hwaccel_args` is `preset-rkmpp`, keep the detect substream at 1280×720 or lower, and make sure several detectors are not fighting over the same cores.
+
+**Recordings fill the disk**
+Set retention in the Frigate UI, or point `/media/frigate` at a larger disk.
+
+[aarch64-shield]: https://img.shields.io/badge/aarch64-yes-green.svg

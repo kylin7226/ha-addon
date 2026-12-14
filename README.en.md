@@ -18,6 +18,10 @@ Home Assistant apps (formerly called add-ons) for [Home Assistant OS](https://ww
 | App | Description | Architectures |
 | --- | --- | --- |
 | [Example App](example_app/) | Template app with a web UI, options, ingress and a build pipeline. | `amd64`, `aarch64` |
+| [Frigate (RK3588)](frigate_rk3588/) | Frigate for RK3588 with RKNPU detection and RKMPP hardware decode. | `aarch64` |
+
+> Frigate (RK3588) needs `full_access`; you must turn off **Protection mode** on
+> the app page after installing, or it will not start.
 
 ## Repository layout
 
