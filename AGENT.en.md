@@ -103,6 +103,11 @@ Rules:
 - `rootfs/` is a convention, not a Supervisor concept: only `COPY rootfs /` makes
   it matter. The upside is that files inside `rootfs` are never mistaken for an
   app's `config.yaml`.
+- **With `image:` set, `rootfs/` does nothing at all.** The Supervisor never
+  copies an app folder into the container at runtime (there is no rootfs handling
+  in its source). To add files to an upstream image you must write a derived
+  Dockerfile with `FROM <upstream>` and drop `image:`, so the device builds it.
+  `frigate_rk3588` is exactly this case.
 - **Never** put `config.yaml` inside `rootfs/`, and never keep a second app config.
 
 ---
@@ -192,6 +197,11 @@ version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
 
 These apps need no Dockerfile and no CI build; bump `version` to upgrade. You do
 have to follow upstream releases yourself.
+
+If you also need to add files to the image (a start script, a config template),
+mode C is not enough: write a `FROM <upstream>` Dockerfile, drop `image:`, and
+fall back to mode A so the device builds it. `frigate_rk3588` does this because
+it seeds an rknn config template on first start.
 
 CI (`.github/workflows/build.yaml`):
 

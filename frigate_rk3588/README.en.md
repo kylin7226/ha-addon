@@ -11,6 +11,7 @@ only, and broader privileges so the NPU and hardware decode actually work.
 
 - Requires a Rockchip BSP kernel (5.10 / 6.1) and rknpu driver v0.9.2 or newer
 - Requires "Protection mode" to be turned off, or it will not start
+- First start seeds a config template that already uses the `rknn` detector
 - Config lives at `/app_configs/frigate_rk3588/config.yml`
 
 Detectors, hardware decode and troubleshooting are covered in [DOCS.md](DOCS.md).

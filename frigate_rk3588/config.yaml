@@ -1,18 +1,23 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: Frigate (RK3588)
-# 注意：version 同时是镜像 tag。上游为 Rockchip 单独发布了 -rk 后缀的镜像，
-# 因此这里必须带 -rk 后缀，否则会拉到不支持 RKNPU 的普通镜像。
-# `version` doubles as the image tag; upstream publishes a `-rk` image for
-# Rockchip, so the suffix is mandatory here.
-version: "0.18.4-rk"
+# 版本号同时是本应用本地构建产物的 tag。上游 Rockchip 镜像的版本写在
+# Dockerfile 的 FROM 里，升级时两处要一起改。
+# The version also tags the locally built image; the upstream Rockchip tag
+# lives in the Dockerfile FROM line — bump both together.
+version: "0.18.4-rk.1"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
 
-# 直接使用上游预构建镜像，不在设备上构建。
-# 拉取地址 = image + ":" + version = ghcr.io/blakeblackshear/frigate:0.18.4-rk
-# Pull the upstream prebuilt image; the reference is image + ":" + version.
-image: ghcr.io/blakeblackshear/frigate
+# 镜像由本目录的 Dockerfile 基于 ghcr.io/blakeblackshear/frigate:0.18.4-rk 派生，
+# 由 Supervisor 在设备上构建。这里故意不写 image:，写了就只拉镜像、不会构建。
+# 派生这一层的唯一目的：在镜像里加一个 cont-init 脚本，首次启动时写入带 rknn
+# 的配置模板（Supervisor 不会把 app 目录的 rootfs/ 拷进容器）。
+# The image is derived from ghcr.io/blakeblackshear/frigate:0.18.4-rk by the
+# Dockerfile in this folder and built on device. `image:` is intentionally
+# omitted: setting it would pull instead of build. The only reason for the
+# derived layer is a cont-init script that seeds an rknn config on first boot
+# (the Supervisor never copies an app's rootfs/ into the container).
 
 # Rockchip 只存在于 arm64 平台。
 # Rockchip boards are arm64 only.

@@ -45,7 +45,7 @@ sudo cat /sys/kernel/debug/rknpu/version
 ### 安装
 
 1. **设置** → **应用** → **应用商店** → 右上角菜单 → **仓库**，添加 `https://github.com/kylin7226/ha-addon`。
-2. 找到 **Frigate (RK3588)**，点击 **安装**。首次拉取镜像约 1–2 GB。
+2. 找到 **Frigate (RK3588)**，点击 **安装**。首次会拉取约 1–2 GB 的基础镜像，并在设备上构建一层派生镜像（只是把一个配置模板脚本加进去，通常几十秒）。
 3. 安装完成后，在应用页面**关闭「保护模式」**。本应用需要 `full_access`，不关保护模式起不来。
 4. 启动应用，点 **打开 Web UI**（走 ingress，不需要开端口）。
 
@@ -57,7 +57,11 @@ Frigate 的配置在宿主机的：
 /app_configs/frigate_rk3588/config.yml
 ```
 
-用 Samba、SSH 或文件编辑器应用打开即可。第一次启动时 Frigate 会自己生成一个默认 `config.yml`，改完保存后在应用页面点 **重启**。
+用 Samba、SSH 或文件编辑器应用打开即可。
+
+**首次启动会自动写入一份带 `rknn` 检测器的模板**，所以第一次跑起来就是 NPU 检测，不会先回落到 CPU。模板里没有摄像头，需要你自己取消注释并填 RTSP 地址。改完保存，在应用页面点 **重启**。
+
+> 这个模板只在文件不存在时写入，不会覆盖你已有的配置。想恢复模板内容，删掉 `config.yml` 再重启即可。
 
 > 录像默认落在 `/media/frigate`，对应宿主机的 `media` 目录，已经自动挂载。
 
@@ -122,6 +126,9 @@ detectors:
 **日志里没有 rknn，检测走 CPU**
 按上面「前置条件」三条逐一确认。`renderD129` 不存在说明 NPU 驱动没起来。
 
+**之前已经生成过默认配置，模板没生效**
+模板只在文件缺失时写入。删掉 `/app_configs/frigate_rk3588/config.yml` 再重启，或手动把 `detectors: rknn` 那段加进去。
+
 **`/sys/kernel/debug/rknpu/load` 读不到**
 Home Assistant 的应用无法挂载宿主机的 `/sys`，所以界面里的 NPU 负载可能显示不出来。这只影响统计显示，不影响检测。
 
@@ -174,7 +181,7 @@ If any of the three is missing, the app still installs and starts, but detection
 ### Installation
 
 1. **Settings** → **Apps** → **App store** → menu (top right) → **Repositories**, add `https://github.com/kylin7226/ha-addon`.
-2. Find **Frigate (RK3588)** and click **Install**. The first pull is roughly 1–2 GB.
+2. Find **Frigate (RK3588)** and click **Install**. The first install pulls the ~1–2 GB base image and builds a thin derived layer on the device (it only adds a config template script, usually seconds).
 3. When it finishes, **turn off "Protection mode"** on the app page. This app needs `full_access` and will not start with protection mode on.
 4. Start the app and click **Open web UI** (through ingress, no port needed).
 
@@ -186,7 +193,11 @@ Frigate's config is on the host at:
 /app_configs/frigate_rk3588/config.yml
 ```
 
-Open it over Samba, SSH, or a file editor app. On first start Frigate writes a default `config.yml`; edit it, save, then hit **Restart** on the app page.
+Open it over Samba, SSH, or a file editor app.
+
+**On first start the app writes a template that already uses the `rknn` detector**, so the very first run uses the NPU instead of falling back to the CPU. The template has no camera; uncomment and fill in your RTSP URL yourself. Save, then hit **Restart** on the app page.
+
+> The template is only written when the file does not exist, so it never overwrites your config. To get the template back, delete `config.yml` and restart.
 
 > Recordings go to `/media/frigate`, which is the host `media` folder and is already mounted.
 
@@ -250,6 +261,9 @@ Protection mode is still on. Turn it off on the app page and start again.
 
 **No rknn in the log, detection runs on CPU**
 Re-check the three prerequisites above. A missing `renderD129` means the NPU driver is not up.
+
+**The template did not apply because a config already existed**
+The template is only written when the file is missing. Delete `/app_configs/frigate_rk3588/config.yml` and restart, or add the `detectors: rknn` block by hand.
 
 **Cannot read `/sys/kernel/debug/rknpu/load`**
 Home Assistant apps cannot mount the host `/sys`, so NPU load may not show in the UI. This only affects the stats display, not detection.

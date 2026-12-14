@@ -86,6 +86,7 @@
 
 - 目录名 == `slug`，全仓库唯一，只用小写字母、数字、`-`、`_`、`.`。
 - `rootfs/` 是纯约定：Supervisor 不读它，只有 `COPY rootfs /` 生效。好处是 `rootfs` 内的文件不会被当成 app 的 `config.yaml`。
+- **写了 `image:` 的 app 里，`rootfs/` 完全无效**：Supervisor 运行期不会把 app 目录拷进容器（源码里没有任何 rootfs 处理逻辑）。要往上游镜像里加文件，只能写一个 `FROM <上游镜像>` 的派生 Dockerfile 并去掉 `image:`，改由设备本地构建。`frigate_rk3588` 就是这种情况。
 - **不要**把 `config.yaml` 放进 `rootfs/`，也不要放第二份 app 配置。
 
 ---
@@ -166,6 +167,8 @@ version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
 ```
 
 这种 app 不需要 Dockerfile，也不需要 CI 构建；升级时改 `version` 即可。上游发新版后要手动跟进。
+
+如果还想往镜像里加文件（启动脚本、配置模板），模式 C 就不够用了：得写一个 `FROM <上游镜像>` 的 Dockerfile、去掉 `image:`，退回模式 A 由设备本地构建。`frigate_rk3588` 因为要在首次启动时写入 rknn 配置模板，就是这么做的。
 
 CI（`.github/workflows/build.yaml`）：
 

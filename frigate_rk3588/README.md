@@ -8,6 +8,7 @@
 
 - 需要 Rockchip BSP 内核（5.10 / 6.1）+ rknpu 驱动 ≥ v0.9.2
 - 需要关闭「保护模式」，否则无法启动
+- 首次启动会自动写入带 `rknn` 检测器的配置模板，不用先跑一轮 CPU 检测
 - 配置写在 `/app_configs/frigate_rk3588/config.yml`
 
 完整的检测器、硬解、排错说明见 [DOCS.md](DOCS.md)。
