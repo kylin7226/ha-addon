@@ -3,6 +3,16 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.2
+
+- 首启模板补上全局 `ffmpeg.hwaccel_args: preset-rkmpp`，新增摄像头时自动继承硬解配置，不必每个摄像头单独写。
+- 文档的最小配置示例同步改成全局 ffmpeg 写法。
+
+### English
+
+- The first-boot template now sets a global `ffmpeg.hwaccel_args: preset-rkmpp`, so every camera added later inherits hardware decode without repeating it.
+- The minimal config example in the docs uses the global ffmpeg form too.
+
 ## 0.18.4-rk.1
 
 - 改为派生镜像：`Dockerfile` 基于 `ghcr.io/blakeblackshear/frigate:0.18.4-rk`，由 Supervisor 在设备上构建。

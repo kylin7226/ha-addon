@@ -31,12 +31,17 @@ detectors:
   rknn:
     type: rknn
 
+# Rockchip 硬解，对所有摄像头生效（全局 ffmpeg 配置会被每个摄像头继承）。
+# Rockchip hardware decode for every camera; the global block is inherited by
+# each camera unless it overrides it.
+ffmpeg:
+  hwaccel_args: preset-rkmpp
+
 # 取消注释并填入你的摄像头，然后重启应用。
 # Uncomment, fill in your camera, then restart the app.
 # cameras:
 #   front:
 #     ffmpeg:
-#       hwaccel_args: preset-rkmpp
 #       inputs:
 #         - path: rtsp://user:pass@192.168.1.50:554/stream1
 #           roles: [detect, record]

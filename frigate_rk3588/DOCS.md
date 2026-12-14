@@ -69,18 +69,18 @@ Frigate 的配置在宿主机的：
 
 ```yaml
 mqtt:
-  host: 192.168.1.10      # 没有 MQTT 就写 enabled: false
-  user: mqtt
-  password: yourpassword
+  enabled: false          # 有 broker 就改成 host/user/password
 
 detectors:
   rknn:
     type: rknn            # 用 RKNPU，默认模型首次启动时自动下载
 
+ffmpeg:
+  hwaccel_args: preset-rkmpp    # Rockchip 硬解，全局生效，所有摄像头继承
+
 cameras:
   front:
     ffmpeg:
-      hwaccel_args: preset-rkmpp    # Rockchip 硬解，必填
       inputs:
         - path: rtsp://user:pass@192.168.1.50:554/stream1
           roles:
@@ -205,18 +205,18 @@ Open it over Samba, SSH, or a file editor app.
 
 ```yaml
 mqtt:
-  host: 192.168.1.10      # use enabled: false if you have no broker
-  user: mqtt
-  password: yourpassword
+  enabled: false          # or host/user/password if you have a broker
 
 detectors:
   rknn:
     type: rknn            # RKNPU; the default model is downloaded on first start
 
+ffmpeg:
+  hwaccel_args: preset-rkmpp    # Rockchip hardware decode, global, inherited by every camera
+
 cameras:
   front:
     ffmpeg:
-      hwaccel_args: preset-rkmpp    # Rockchip hardware decode, required
       inputs:
         - path: rtsp://user:pass@192.168.1.50:554/stream1
           roles:
