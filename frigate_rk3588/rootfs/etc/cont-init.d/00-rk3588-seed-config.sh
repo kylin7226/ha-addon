@@ -37,6 +37,13 @@ detectors:
 ffmpeg:
   hwaccel_args: preset-rkmpp
 
+# 目前没有摄像头。cameras 是必填字段，空对象表示「暂未配置」，Frigate 仍会正常启动。
+# 添加摄像头时：删掉下面这行 cameras: {}，再取消注释文件末尾的 cameras 段。
+# No cameras yet. `cameras` is required, so an empty object means "none
+# configured" and Frigate still starts. To add one, delete the `cameras: {}`
+# line below and uncomment the cameras block at the end of this file.
+cameras: {}
+
 # 取消注释并填入你的摄像头，然后重启应用。
 # Uncomment, fill in your camera, then restart the app.
 # cameras:

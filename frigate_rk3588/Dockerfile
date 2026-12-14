@@ -15,6 +15,11 @@ FROM ghcr.io/blakeblackshear/frigate:0.18.4-rk
 
 COPY rootfs /
 
+# 给 rknn 的 SoC 探测加一条回落路径，原因见 build/patch-rknn.py 的说明。
+# Add a fallback path to rknn's SoC detection; see build/patch-rknn.py.
+COPY build/patch-rknn.py /tmp/patch-rknn.py
+RUN python3 /tmp/patch-rknn.py && rm -f /tmp/patch-rknn.py
+
 LABEL \
     org.opencontainers.image.title="Home Assistant App: Frigate (RK3588)" \
     org.opencontainers.image.description="Frigate for RK3588 with RKNPU detection, plus a first-boot RKNN config template." \

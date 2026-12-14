@@ -3,6 +3,22 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.3
+
+- 修复启用 `rknn` 后启动失败：`Exception: Make sure to run docker in privileged mode.`，随后被 watchdog 判定 `Detection appears to have stopped` 并退出。
+- 根因不是权限不足：`rknn.get_soc()` 硬编码读 `/proc/device-tree/compatible`，而 Docker 默认屏蔽 `/sys/firmware`，容器里该符号链接是断的，`open()` 抛 `FileNotFoundError`。
+- 解决：`config.yaml` 增加 `devicetree: true`（把宿主机设备树挂到 `/device-tree`），镜像内加一个精确匹配的补丁，让 `get_soc()` 在原路径不可用时回落到 `/device-tree/compatible`。
+- 补丁带断言：上游代码一旦改动，构建会失败而不是静默失效。
+- 注意：`0.18.4-rk` / `.1` / `.2` 在启用 rknn 后都会踩到这个，只有用默认 CPU 检测器时才不报。
+
+### English
+
+- Fixed the startup failure when `rknn` is enabled: `Exception: Make sure to run docker in privileged mode.`, followed by the watchdog reporting `Detection appears to have stopped` and exiting.
+- The root cause is not missing privileges: `rknn.get_soc()` hardcodes `/proc/device-tree/compatible`, but Docker masks `/sys/firmware`, so that symlink dangles inside the container and `open()` raises `FileNotFoundError`.
+- Fix: `devicetree: true` in `config.yaml` mounts the host device tree at `/device-tree`, plus an exact-match patch in the image so `get_soc()` falls back to `/device-tree/compatible`.
+- The patch asserts its anchor: if upstream changes that code, the build fails instead of silently doing nothing.
+- Note: `0.18.4-rk`, `.1` and `.2` all hit this once rknn is enabled; it only stayed hidden with the default CPU detector.
+
 ## 0.18.4-rk.2
 
 - 首启模板补上全局 `ffmpeg.hwaccel_args: preset-rkmpp`，新增摄像头时自动继承硬解配置，不必每个摄像头单独写。

@@ -126,6 +126,9 @@ detectors:
 **日志里没有 rknn，检测走 CPU**
 按上面「前置条件」三条逐一确认。`renderD129` 不存在说明 NPU 驱动没起来。
 
+**启动报 `Exception: Make sure to run docker in privileged mode.`，随后 Frigate 自动退出**
+这不是权限问题。`rknn` 硬编码读 `/proc/device-tree/compatible`，而 Docker 默认屏蔽 `/sys/firmware`，容器里这个符号链接是断的。`0.18.4-rk.3` 起已修复（`devicetree: true` 挂载 + 镜像内回落路径），升级到 rk.3 或更新即可。
+
 **之前已经生成过默认配置，模板没生效**
 模板只在文件缺失时写入。删掉 `/app_configs/frigate_rk3588/config.yml` 再重启，或手动把 `detectors: rknn` 那段加进去。
 
@@ -261,6 +264,9 @@ Protection mode is still on. Turn it off on the app page and start again.
 
 **No rknn in the log, detection runs on CPU**
 Re-check the three prerequisites above. A missing `renderD129` means the NPU driver is not up.
+
+**Startup fails with `Exception: Make sure to run docker in privileged mode.`, then Frigate exits**
+This is not a privilege problem. `rknn` hardcodes `/proc/device-tree/compatible`, but Docker masks `/sys/firmware`, so that symlink dangles inside the container. Fixed in `0.18.4-rk.3` (`devicetree: true` plus a fallback path in the image); upgrade to rk.3 or newer.
 
 **The template did not apply because a config already existed**
 The template is only written when the file is missing. Delete `/app_configs/frigate_rk3588/config.yml` and restart, or add the `detectors: rknn` block by hand.

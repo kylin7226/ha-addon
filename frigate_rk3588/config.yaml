@@ -4,7 +4,7 @@ name: Frigate (RK3588)
 # Dockerfile 的 FROM 里，升级时两处要一起改。
 # The version also tags the locally built image; the upstream Rockchip tag
 # lives in the Dockerfile FROM line — bump both together.
-version: "0.18.4-rk.2"
+version: "0.18.4-rk.3"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
@@ -60,6 +60,17 @@ ports:
 host_network: false
 tmpfs: true
 video: true
+
+# 把宿主机的设备树只读挂到 /device-tree。
+# rknn 需要读设备树里的 compatible 字段来判断 SoC 型号，但 Docker 默认屏蔽
+# /sys/firmware，容器里的 /proc/device-tree 是断链。镜像里的补丁会回落到
+# /device-tree/compatible，这个挂载就是它的来源。缺了它 rknn 会报
+# "Make sure to run docker in privileged mode." 然后被 watchdog 判定退出。
+# Mount the host device tree read-only at /device-tree. rknn reads the compatible
+# field to detect the SoC, but Docker masks /sys/firmware so /proc/device-tree is
+# a dangling symlink. The image patch falls back to /device-tree/compatible, which
+# this mount provides. Without it rknn fails and the watchdog stops Frigate.
+devicetree: true
 
 # 关键：RKMPP 硬解和 RKNPU 检测都需要访问 /dev/dri、/dev/mpp_service、
 # /dev/rga、/dev/dma_heap 等节点。这些 Rockchip 专有节点不一定在 Home
