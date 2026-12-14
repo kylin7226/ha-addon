@@ -1,0 +1,10 @@
+# https://contributors.home-assistant.io/apps/guides/options/#translate-the-options
+configuration:
+  message:
+    name: Message
+    description: The text shown as the heading on the app's web page.
+  show_system_info:
+    name: Show system info
+    description: Show the container architecture and the start time on the web page.
+network:
+  8099/tcp: The web interface (not required when using ingress).

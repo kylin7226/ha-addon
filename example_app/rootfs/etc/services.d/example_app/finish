@@ -1,0 +1,8 @@
+#!/usr/bin/with-contenv bashio
+# ==============================================================================
+# Example App - service stop hook
+# s6 calls this with the service exit code as $1.
+# ==============================================================================
+declare exit_code=${1}
+
+bashio::log.info "Example App stopped with exit code ${exit_code}"

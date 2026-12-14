@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Logs and local data
+*.log
+data/
+share/
+
+# Python / Node tooling
+__pycache__/
+*.py[cod]
+node_modules/

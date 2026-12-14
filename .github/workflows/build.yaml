@@ -1,0 +1,106 @@
+name: Build app
+
+# Builds the container image for every architecture in config.yaml and
+# publishes it to GitHub Container Registry.
+# Docs: https://contributors.home-assistant.io/apps/guides/publishing/
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "example_app/**"
+      - ".github/workflows/build.yaml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+env:
+  # Folder of the app to build. Add a job per app if the repo grows.
+  APP: example_app
+  # Must match `arch` in the app's config.yaml.
+  ARCHITECTURES: '["amd64", "aarch64"]'
+  # Image name on ghcr.io/<owner>/; no tag, the tag is the app version.
+  IMAGE_NAME: ha-addon-example-app
+
+permissions:
+  contents: read
+
+jobs:
+  init:
+    name: Prepare build
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Read the app version
+        id: version
+        run: |
+          version=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' "$APP/config.yaml" | head -n1)
+          if [ -z "$version" ]; then
+            echo "::error::No version found in $APP/config.yaml"
+            exit 1
+          fi
+          echo "Building $APP $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Get the build matrix
+        id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
+        with:
+          architectures: ${{ env.ARCHITECTURES }}
+          image-name: ${{ env.IMAGE_NAME }}
+
+  build:
+    name: Build ${{ matrix.arch }} image
+    needs: init
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Cosign signing
+      packages: write # push to ghcr.io
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.init.outputs.matrix) }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        uses: home-assistant/builder/actions/build-image@2026.09.0
+        with:
+          arch: ${{ matrix.arch }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          context: "./${{ env.APP }}"
+          image: ${{ matrix.image }}
+          image-tags: |
+            ${{ needs.init.outputs.version }}
+            latest
+          labels: |
+            io.hass.type=app
+            io.hass.name=Example App
+            io.hass.description=Minimal starting point for a Home Assistant app.
+            io.hass.url=https://github.com/kylin7226/ha-addon/tree/main/example_app
+          push: "true"
+          version: ${{ needs.init.outputs.version }}
+
+  manifest:
+    name: Publish multi-arch manifest
+    needs: [init, build]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - name: Publish the multi-arch manifest
+        uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
+        with:
+          architectures: ${{ env.ARCHITECTURES }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          image-name: ${{ env.IMAGE_NAME }}
+          image-tags: |
+            ${{ needs.init.outputs.version }}
+            latest
