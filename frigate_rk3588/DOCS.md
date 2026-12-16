@@ -45,7 +45,7 @@ sudo cat /sys/kernel/debug/rknpu/version
 ### 安装
 
 1. **设置** → **应用** → **应用商店** → 右上角菜单 → **仓库**，添加 `https://github.com/kylin7226/ha-addon`。
-2. 找到 **Frigate (RK3588)**，点击 **安装**。首次会拉取约 1–2 GB 的基础镜像，并在设备上构建一层派生镜像（只是把一个配置模板脚本加进去，通常几十秒）。
+2. 找到 **Frigate (RK3588)**，点击 **安装**。直接拉取预构建镜像（约 1–2 GB），不在设备上构建。
 3. 安装完成后，在应用页面**关闭「保护模式」**。本应用需要 `full_access`，不关保护模式起不来。
 4. 启动应用，点 **打开 Web UI**（走 ingress，不需要开端口）。
 
@@ -184,7 +184,7 @@ If any of the three is missing, the app still installs and starts, but detection
 ### Installation
 
 1. **Settings** → **Apps** → **App store** → menu (top right) → **Repositories**, add `https://github.com/kylin7226/ha-addon`.
-2. Find **Frigate (RK3588)** and click **Install**. The first install pulls the ~1–2 GB base image and builds a thin derived layer on the device (it only adds a config template script, usually seconds).
+2. Find **Frigate (RK3588)** and click **Install**. It pulls the prebuilt image (~1–2 GB); nothing is built on device.
 3. When it finishes, **turn off "Protection mode"** on the app page. This app needs `full_access` and will not start with protection mode on.
 4. Start the app and click **Open web UI** (through ingress, no port needed).
 

@@ -1,5 +1,13 @@
-# 以官方 Rockchip 镜像为基底，只追加「首次启动写入配置模板」这一个能力。
-# Derive from the upstream Rockchip image and add only the first-boot seed.
+# 以官方 Rockchip 镜像为基底，只追加两样东西：
+#   1. 首启写入 rknn 配置模板的 cont-init 脚本
+#   2. rknn 的 device-tree 路径补丁（见 build/patch-rknn.py）
+# 本镜像由 CI 构建并推送到 ghcr.io/kylin7226/ha-addon-frigate-rk3588，
+# addon 通过 config.yaml 的 image: 直接拉取，不在设备上构建。
+# Derive from the upstream Rockchip image and add only two things:
+#   1. the cont-init script that seeds the rknn config template
+#   2. the rknn device-tree path patch (see build/patch-rknn.py)
+# CI builds this and pushes it to ghcr.io/kylin7226/ha-addon-frigate-rk3588;
+# the addon pulls it via `image:` in config.yaml instead of building on device.
 #
 # 为什么需要这一层：Supervisor 不会把 app 目录下的 rootfs/ 拷进容器，
 # 只有 Dockerfile 的 COPY 才生效。所以要往镜像里加文件，就必须派生一层。

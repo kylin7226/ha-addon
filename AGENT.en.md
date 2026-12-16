@@ -198,10 +198,12 @@ version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
 These apps need no Dockerfile and no CI build; bump `version` to upgrade. You do
 have to follow upstream releases yourself.
 
-If you also need to add files to the image (a start script, a config template),
-mode C is not enough: write a `FROM <upstream>` Dockerfile, drop `image:`, and
-fall back to mode A so the device builds it. `frigate_rk3588` does this because
-it seeds an rknn config template on first start.
+If you also need to add files to the image (a start script, a config template, a
+patch), mode C is not enough: write a `FROM <upstream>` Dockerfile and use mode B
+— CI builds the derived image and pushes it to `ghcr.io/kylin7226/<image>`, and
+`config.yaml` points at it with `image:`. `frigate_rk3588` does exactly this. Do
+not fall back to mode A (local build on device): slow installs and hard-to-read
+failures.
 
 CI (`.github/workflows/build.yaml`):
 

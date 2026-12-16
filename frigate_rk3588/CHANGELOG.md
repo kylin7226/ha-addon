@@ -3,6 +3,20 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.4
+
+- 改回**拉取预构建镜像**：`image: ghcr.io/kylin7226/ha-addon-frigate-rk3588`，安装时不再在设备上构建。
+- CI 新增 `frigate_rk3588` 构建组：基于 `ghcr.io/blakeblackshear/frigate:0.18.4-rk` 派生，构建后推送到 ghcr。
+- 派生的两样东西不变：rknn 的 device-tree 补丁、首启配置模板。
+- 为什么不直接用官方镜像：官方 `rknn.py` 硬编码读 `/proc/device-tree/compatible`，而 HA app 拿不到 `systempaths=unconfined`，不补丁 NPU 检测起不来；而 Supervisor 不认 app 目录的 `rootfs/`，只能通过 Dockerfile 的 `COPY` 加文件。
+
+### English
+
+- Back to **pulling a prebuilt image**: `image: ghcr.io/kylin7226/ha-addon-frigate-rk3588`; nothing is built on device at install time.
+- CI gained a `frigate_rk3588` job group: derives from `ghcr.io/blakeblackshear/frigate:0.18.4-rk` and pushes to ghcr.
+- The two additions are unchanged: the rknn device-tree patch and the first-boot config template.
+- Why not the upstream image directly: upstream `rknn.py` hardcodes `/proc/device-tree/compatible`, and HA apps cannot get `systempaths=unconfined`, so without the patch NPU detection fails; and the Supervisor ignores an app's `rootfs/`, so files can only be added via `COPY` in a Dockerfile.
+
 ## 0.18.4-rk.3
 
 - 修复启用 `rknn` 后启动失败：`Exception: Make sure to run docker in privileged mode.`，随后被 watchdog 判定 `Detection appears to have stopped` 并退出。

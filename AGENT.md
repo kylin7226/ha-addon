@@ -168,7 +168,7 @@ version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
 
 这种 app 不需要 Dockerfile，也不需要 CI 构建；升级时改 `version` 即可。上游发新版后要手动跟进。
 
-如果还想往镜像里加文件（启动脚本、配置模板），模式 C 就不够用了：得写一个 `FROM <上游镜像>` 的 Dockerfile、去掉 `image:`，退回模式 A 由设备本地构建。`frigate_rk3588` 因为要在首次启动时写入 rknn 配置模板，就是这么做的。
+如果还想往镜像里加文件（启动脚本、配置模板、补丁），模式 C 就不够用了：得写一个 `FROM <上游镜像>` 的 Dockerfile，然后走模式 B——由 CI 构建派生镜像并推送到 `ghcr.io/kylin7226/<image>`，`config.yaml` 用 `image:` 指向它。`frigate_rk3588` 就是这样做的。不要退回模式 A（设备本地构建）：安装慢、失败难排查，体验差很多。
 
 CI（`.github/workflows/build.yaml`）：
 

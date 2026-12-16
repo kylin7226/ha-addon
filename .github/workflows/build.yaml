@@ -1,7 +1,11 @@
 name: Build app
 
-# Builds the container image for every architecture in config.yaml and
-# publishes it to GitHub Container Registry.
+# 每个 app 一组 job：prepare（读版本 + 生成架构矩阵）→ build（逐架构构建）
+# → manifest（合并多架构 manifest）。
+# One job group per app: prepare (read version + build matrix) -> build (per
+# arch) -> manifest (combine into a multi-arch manifest).
+#
+# 新增 app 时复制一组 job，改 APP / IMAGE_NAME / ARCHITECTURES / labels 即可。
 # Docs: https://contributors.home-assistant.io/apps/guides/publishing/
 
 on:
@@ -9,25 +13,21 @@ on:
     branches: [main]
     paths:
       - "example_app/**"
+      - "frigate_rk3588/**"
       - ".github/workflows/build.yaml"
   release:
     types: [published]
   workflow_dispatch:
 
-env:
-  # Folder of the app to build. Add a job per app if the repo grows.
-  APP: example_app
-  # Must match `arch` in the app's config.yaml.
-  ARCHITECTURES: '["amd64", "aarch64"]'
-  # Image name on ghcr.io/<owner>/; no tag, the tag is the app version.
-  IMAGE_NAME: ha-addon-example-app
-
 permissions:
   contents: read
 
 jobs:
-  init:
-    name: Prepare build
+  # ---------------------------------------------------------------------------
+  # example_app — 从自己的 Dockerfile 构建，amd64 + aarch64
+  # ---------------------------------------------------------------------------
+  example-init:
+    name: Prepare example_app
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -39,24 +39,24 @@ jobs:
       - name: Read the app version
         id: version
         run: |
-          version=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' "$APP/config.yaml" | head -n1)
+          version=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' example_app/config.yaml | head -n1)
           if [ -z "$version" ]; then
-            echo "::error::No version found in $APP/config.yaml"
+            echo "::error::No version found in example_app/config.yaml"
             exit 1
           fi
-          echo "Building $APP $version"
+          echo "Building example_app $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Get the build matrix
         id: matrix
         uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
         with:
-          architectures: ${{ env.ARCHITECTURES }}
-          image-name: ${{ env.IMAGE_NAME }}
+          architectures: '["amd64", "aarch64"]'
+          image-name: ha-addon-example-app
 
-  build:
-    name: Build ${{ matrix.arch }} image
-    needs: init
+  example-build:
+    name: example_app ${{ matrix.arch }}
+    needs: example-init
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -64,7 +64,7 @@ jobs:
       packages: write # push to ghcr.io
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.init.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.example-init.outputs.matrix) }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -74,10 +74,10 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
-          context: "./${{ env.APP }}"
+          context: "./example_app"
           image: ${{ matrix.image }}
           image-tags: |
-            ${{ needs.init.outputs.version }}
+            ${{ needs.example-init.outputs.version }}
             latest
           labels: |
             io.hass.type=app
@@ -85,11 +85,11 @@ jobs:
             io.hass.description=Minimal starting point for a Home Assistant app.
             io.hass.url=https://github.com/kylin7226/ha-addon/tree/main/example_app
           push: "true"
-          version: ${{ needs.init.outputs.version }}
+          version: ${{ needs.example-init.outputs.version }}
 
-  manifest:
-    name: Publish multi-arch manifest
-    needs: [init, build]
+  example-manifest:
+    name: Publish example_app manifest
+    needs: [example-init, example-build]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -98,9 +98,92 @@ jobs:
       - name: Publish the multi-arch manifest
         uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
         with:
-          architectures: ${{ env.ARCHITECTURES }}
+          architectures: '["amd64", "aarch64"]'
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
-          image-name: ${{ env.IMAGE_NAME }}
+          image-name: ha-addon-example-app
           image-tags: |
-            ${{ needs.init.outputs.version }}
+            ${{ needs.example-init.outputs.version }}
+            latest
+
+  # ---------------------------------------------------------------------------
+  # frigate_rk3588 — 基于上游 frigate:0.18.4-rk 的派生镜像，仅 aarch64
+  # Derived from upstream frigate:0.18.4-rk, aarch64 only
+  # ---------------------------------------------------------------------------
+  frigate-init:
+    name: Prepare frigate_rk3588
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Read the app version
+        id: version
+        run: |
+          version=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' frigate_rk3588/config.yaml | head -n1)
+          if [ -z "$version" ]; then
+            echo "::error::No version found in frigate_rk3588/config.yaml"
+            exit 1
+          fi
+          echo "Building frigate_rk3588 $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Get the build matrix
+        id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
+        with:
+          architectures: '["aarch64"]'
+          image-name: ha-addon-frigate-rk3588
+
+  frigate-build:
+    name: frigate_rk3588 ${{ matrix.arch }}
+    needs: frigate-init
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Cosign signing
+      packages: write # push to ghcr.io
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.frigate-init.outputs.matrix) }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Build the image
+        uses: home-assistant/builder/actions/build-image@2026.09.0
+        with:
+          arch: ${{ matrix.arch }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          context: "./frigate_rk3588"
+          image: ${{ matrix.image }}
+          image-tags: |
+            ${{ needs.frigate-init.outputs.version }}
+            latest
+          labels: |
+            io.hass.type=app
+            io.hass.name=Frigate (RK3588)
+            io.hass.description=Frigate for RK3588 with RKNPU detection and RKMPP hardware decode.
+            io.hass.url=https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588
+          push: "true"
+          version: ${{ needs.frigate-init.outputs.version }}
+
+  frigate-manifest:
+    name: Publish frigate_rk3588 manifest
+    needs: [frigate-init, frigate-build]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - name: Publish the multi-arch manifest
+        uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
+        with:
+          architectures: '["aarch64"]'
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          image-name: ha-addon-frigate-rk3588
+          image-tags: |
+            ${{ needs.frigate-init.outputs.version }}
             latest

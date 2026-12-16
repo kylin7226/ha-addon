@@ -4,20 +4,23 @@ name: Frigate (RK3588)
 # Dockerfile 的 FROM 里，升级时两处要一起改。
 # The version also tags the locally built image; the upstream Rockchip tag
 # lives in the Dockerfile FROM line — bump both together.
-version: "0.18.4-rk.3"
+version: "0.18.4-rk.4"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
 
-# 镜像由本目录的 Dockerfile 基于 ghcr.io/blakeblackshear/frigate:0.18.4-rk 派生，
-# 由 Supervisor 在设备上构建。这里故意不写 image:，写了就只拉镜像、不会构建。
-# 派生这一层的唯一目的：在镜像里加一个 cont-init 脚本，首次启动时写入带 rknn
-# 的配置模板（Supervisor 不会把 app 目录的 rootfs/ 拷进容器）。
-# The image is derived from ghcr.io/blakeblackshear/frigate:0.18.4-rk by the
-# Dockerfile in this folder and built on device. `image:` is intentionally
-# omitted: setting it would pull instead of build. The only reason for the
-# derived layer is a cont-init script that seeds an rknn config on first boot
-# (the Supervisor never copies an app's rootfs/ into the container).
+# 镜像由 CI 基于上游 ghcr.io/blakeblackshear/frigate:0.18.4-rk 派生，推送到
+# ghcr.io/kylin7226/ha-addon-frigate-rk3588，安装时直接拉取，不在设备上构建。
+# 必须派生的原因：Supervisor 不会把 app 目录下的 rootfs/ 拷进容器，只有
+# Dockerfile 的 COPY 能往镜像里加文件，而我们需要两样东西：
+#   1. rknn 的 device-tree 补丁（不加的话 NPU 检测起不来）
+#   2. 首启写入配置模板的 cont-init 脚本
+# The image is derived from ghcr.io/blakeblackshear/frigate:0.18.4-rk by CI and
+# pushed to ghcr.io/kylin7226/ha-addon-frigate-rk3588; it is pulled, not built on
+# device. Deriving is required because the Supervisor never copies an app's
+# rootfs/ into the container - only COPY in a Dockerfile can add files, and we
+# need both the rknn device-tree patch and the first-boot cont-init template.
+image: ghcr.io/kylin7226/ha-addon-frigate-rk3588
 
 # Rockchip 只存在于 arm64 平台。
 # Rockchip boards are arm64 only.
