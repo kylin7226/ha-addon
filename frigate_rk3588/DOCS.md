@@ -118,6 +118,17 @@ detectors:
 
 如果你的摄像头是 H.265，仍然用同一个预设，Frigate 会按流的编码自动选择解码器。
 
+### 日志里的正常噪音
+
+下面这些每次启动都会出现，不影响功能，可以忽略：
+
+| 日志 | 说明 |
+| --- | --- |
+| `[W:onnxruntime ...] Failed to detect devices under "/sys/class/drm/cardX"` | onnxruntime 在枚举 GPU；Rockchip 的 DRM 设备没有 `device/vendor` 文件，读不到就跳过。Frigate 的 embedding 进程用它，所以会反复打印 |
+| `connect() failed ... upstream: "http://127.0.0.1:5001/auth"` / `auth request unexpected status: 502` | 启动瞬间 nginx 比 Frigate API 先起来，请求打到了还没监听的 5001，API 就绪后消失 |
+| `GET /api/preview/... 404` | 还没有摄像头和录像，预览接口自然是 404 |
+| `127.0.0.1 - - "" 400 0` | 健康检查探测，正常 |
+
 ### 常见问题
 
 **应用启动后立刻退出 / 日志报权限错误**
@@ -259,6 +270,17 @@ Custom `.rknn` models must **not** go into `rknn_cache`; put them in `model_cach
 `hwaccel_args: preset-rkmpp` is the Rockchip preset and expands to the `rkmpp` decoder. It needs `/dev/mpp_service`, `/dev/dma_heap` and `/dev/rga` inside the container, which is exactly why this app uses `full_access`.
 
 H.265 cameras use the same preset; Frigate picks the decoder based on the stream's codec.
+
+### Benign log noise
+
+These show up on every start and do not affect anything:
+
+| Log line | Meaning |
+| --- | --- |
+| `[W:onnxruntime ...] Failed to detect devices under "/sys/class/drm/cardX"` | onnxruntime enumerating GPUs; Rockchip DRM devices have no `device/vendor` file so it skips them. Frigate's embedding process uses onnxruntime, hence the repeats |
+| `connect() failed ... upstream: "http://127.0.0.1:5001/auth"` / `auth request unexpected status: 502` | nginx comes up before Frigate's API during boot, so the request hits a port that is not listening yet. Gone once the API is ready |
+| `GET /api/preview/... 404` | No cameras or recordings yet, so the preview endpoint has nothing to return |
+| `127.0.0.1 - - "" 400 0` | Health check probe, normal |
 
 ### Troubleshooting
 

@@ -28,6 +28,17 @@ COPY rootfs /
 COPY build/patch-rknn.py /tmp/patch-rknn.py
 RUN python3 /tmp/patch-rknn.py && rm -f /tmp/patch-rknn.py
 
+# 中文界面：Frigate 前端只带了 zh-CN / zh-Hant 两个语言包，但浏览器上报的
+# 语言码是 zh，前端会去请求 /locales/zh/*.json，全部 404，界面回落成英文。
+# 补几个别名符号链接，让中文能正常加载。
+# Chinese UI: Frigate ships zh-CN / zh-Hant only, while browsers report `zh`,
+# so the frontend requests /locales/zh/*.json, gets 404 and falls back to
+# English. Add alias symlinks so Chinese loads properly.
+RUN cd /opt/frigate/web/locales \
+    && if [ -d zh-CN ] && [ ! -e zh ]; then ln -s zh-CN zh; fi \
+    && if [ -d zh-Hant ] && [ ! -e zh-TW ]; then ln -s zh-Hant zh-TW; fi \
+    && if [ -d zh-Hant ] && [ ! -e zh-HK ]; then ln -s zh-Hant zh-HK; fi
+
 LABEL \
     org.opencontainers.image.title="Home Assistant App: Frigate (RK3588)" \
     org.opencontainers.image.description="Frigate for RK3588 with RKNPU detection, plus a first-boot RKNN config template." \

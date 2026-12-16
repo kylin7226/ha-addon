@@ -4,7 +4,7 @@ name: Frigate (RK3588)
 # Dockerfile 的 FROM 里，升级时两处要一起改。
 # The version also tags the locally built image; the upstream Rockchip tag
 # lives in the Dockerfile FROM line — bump both together.
-version: "0.18.4-rk.5"
+version: "0.18.4-rk.6"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"

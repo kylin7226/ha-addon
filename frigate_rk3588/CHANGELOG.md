@@ -3,6 +3,18 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.6
+
+- 修复中文界面加载失败：Frigate 只带 `zh-CN` / `zh-Hant` 语言包，浏览器上报的语言码是 `zh`，前端请求 `/locales/zh/*.json` 全部 404，界面回落英文。镜像里补了 `zh -> zh-CN`、`zh-TW -> zh-Hant`、`zh-HK -> zh-Hant` 三个别名链接。
+- cont-init 提前创建 `/tmp/cache`，消除 `run.user: line 63: /tmp/cache/homekit_config.json: No such file or directory` 和随后的 `Failed to convert HomeKit config to JSON` 两条报错。
+- 文档新增「日志里的正常噪音」一节，说明 onnxruntime GPU 探测、nginx 启动期 502、无摄像头时的 preview 404 都是无害的。
+
+### English
+
+- Fixed Chinese UI failing to load: Frigate ships only `zh-CN` / `zh-Hant` locale folders while browsers report `zh`, so `/locales/zh/*.json` 404s and the UI falls back to English. The image now adds `zh -> zh-CN`, `zh-TW -> zh-Hant` and `zh-HK -> zh-Hant` alias symlinks.
+- cont-init now creates `/tmp/cache` early, removing the `run.user: line 63: /tmp/cache/homekit_config.json: No such file or directory` error and the following `Failed to convert HomeKit config to JSON` warning.
+- Docs gained a "benign log noise" section covering the onnxruntime GPU probe, the nginx 502 during boot and the preview 404 when no cameras exist.
+
 ## 0.18.4-rk.5
 
 - 修复 RKNN 运行时初始化失败：`Failed to initialize RKNN runtime`，日志里带 `It is detected that some necessary files are missing in the container`。
