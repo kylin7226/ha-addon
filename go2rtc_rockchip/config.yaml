@@ -1,0 +1,66 @@
+# https://contributors.home-assistant.io/apps/reference/configuration/
+name: go2rtc (RK3588)
+# 版本号同时是镜像 tag：image + ":" + version = alexxit/go2rtc:1.10.0-rockchip
+# `version` doubles as the image tag; the upstream Rockchip build carries -rockchip.
+version: "1.10.0-rockchip"
+slug: go2rtc_rockchip
+description: 面向 RK3588 的 go2rtc，开启 Rockchip 硬件转码｜go2rtc for RK3588 with Rockchip hardware transcoding.
+url: "https://github.com/kylin7226/ha-addon/tree/main/go2rtc_rockchip"
+
+# 直接复用上游 Rockchip 镜像，不做任何派生。镜像里已经带了
+# MarcA711/Rockchip-FFmpeg-Builds 的 rkmpp 版 ffmpeg。
+# Reuse the upstream Rockchip image as-is; it already ships the rkmpp-enabled
+# ffmpeg from MarcA711/Rockchip-FFmpeg-Builds.
+image: alexxit/go2rtc
+
+# Rockchip 只存在于 arm64 平台。
+arch:
+  - aarch64
+
+homeassistant: "2026.12.0"
+
+# 镜像自带 tini 作为 PID 1，不能再叠加 Docker 的 init。
+init: false
+startup: system
+boot: auto
+
+# go2rtc 需要直接暴露 RTSP(8554) / WebRTC(8555) / API(1984)。
+host_network: true
+homeassistant_api: true
+video: true
+audio: true
+
+ingress: true
+ingress_port: 1984
+ingress_entry: /
+panel_icon: mdi:camera-wireless
+panel_title: go2rtc
+panel_admin: false
+
+# 关键：这就是和 AlexxIT 原版唯一的实质差别。
+#
+# go2rtc 启动时会用 ffmpeg 探测可用的硬件编码器（h264_rkmpp / hevc_rkmpp /
+# mjpeg_rkmpp）。Rockchip 的硬编硬解走 /dev/mpp_service，另外还需要 /dev/rga
+# 和 /dev/dma_heap。这些节点不在 Home Assistant 的硬件数据库里，用 devices
+# 白名单会被静默跳过，因此这里用 full_access 一次性放开。
+# 原版 addon 只有 video: true + audio: true，探测必然失败，硬件加速列表是空的。
+#
+# go2rtc probes the hardware encoders (h264_rkmpp / hevc_rkmpp / mjpeg_rkmpp) at
+# startup. Rockchip transcoding needs /dev/mpp_service, plus /dev/rga and
+# /dev/dma_heap. Those nodes are not in the Home Assistant hardware database, so
+# an allowlist via `devices` gets silently skipped; full_access grants everything.
+# The upstream addon only sets video/audio, so its probe always fails and the
+# hardware list stays empty.
+#
+# 代价：必须在应用页面关闭「保护模式」，否则应用无法启动。
+# Trade-off: the user must turn off "Protection mode" on the app page.
+full_access: true
+
+map:
+  # go2rtc 的配置固定读 /config/go2rtc.yaml，这里的 config:rw 把 Home Assistant
+  # 配置目录挂到 /config，所以配置文件就是 HA 配置目录下的 go2rtc.yaml。
+  # 注意不能用 app_config / homeassistant_config 替代：前者挂到 /config 的是
+  # 应用私有目录，后者挂载点是 /homeassistant，go2rtc 都读不到。
+  - "config:rw"
+  - "media"
+  - "ssl"

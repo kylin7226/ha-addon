@@ -19,8 +19,9 @@
 | --- | --- | --- |
 | [示例应用](example_app/) | 带 Web UI、选项、ingress 与自动构建的模板应用。 | `amd64`、`aarch64` |
 | [Frigate (RK3588)](frigate_rk3588/) | 面向 RK3588 的 Frigate，用 RKNPU 做检测、RKMPP 做硬解。 | `aarch64` |
+| [go2rtc (RK3588)](go2rtc_rockchip/) | 面向 RK3588 的 go2rtc，开启 RKMPP 硬件转码。 | `aarch64` |
 
-> Frigate (RK3588) 需要 `full_access`，安装后必须在应用页面**关闭保护模式**才能启动。
+> Frigate (RK3588) 和 go2rtc (RK3588) 需要 `full_access`，安装后必须在应用页面**关闭保护模式**才能启动。
 
 ## 仓库结构
 
