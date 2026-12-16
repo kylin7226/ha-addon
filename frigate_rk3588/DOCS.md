@@ -129,6 +129,9 @@ detectors:
 **启动报 `Exception: Make sure to run docker in privileged mode.`，随后 Frigate 自动退出**
 这不是权限问题。`rknn` 硬编码读 `/proc/device-tree/compatible`，而 Docker 默认屏蔽 `/sys/firmware`，容器里这个符号链接是断的。`0.18.4-rk.3` 起已修复（`devicetree: true` 挂载 + 镜像内回落路径），升级到 rk.3 或更新即可。
 
+**日志报 `Failed to initialize RKNN runtime`，前面有 `It is detected that some necessary files are missing in the container`**
+`0.18.4-rk.5` 之前会这样。rknnlite 初始化时还会检查 `/dev/dri/renderD129` 和 `/proc/device-tree/compatible` 是否存在；rk.5 用 cont-init 脚本补齐了这两个路径，并在 `privileged` 里加了 `SYS_ADMIN`、`MKNOD`。升级即可。
+
 **之前已经生成过默认配置，模板没生效**
 模板只在文件缺失时写入。删掉 `/app_configs/frigate_rk3588/config.yml` 再重启，或手动把 `detectors: rknn` 那段加进去。
 
@@ -267,6 +270,9 @@ Re-check the three prerequisites above. A missing `renderD129` means the NPU dri
 
 **Startup fails with `Exception: Make sure to run docker in privileged mode.`, then Frigate exits**
 This is not a privilege problem. `rknn` hardcodes `/proc/device-tree/compatible`, but Docker masks `/sys/firmware`, so that symlink dangles inside the container. Fixed in `0.18.4-rk.3` (`devicetree: true` plus a fallback path in the image); upgrade to rk.3 or newer.
+
+**Log shows `Failed to initialize RKNN runtime`, preceded by `It is detected that some necessary files are missing in the container`**
+Seen before `0.18.4-rk.5`. rknnlite also checks that `/dev/dri/renderD129` and `/proc/device-tree/compatible` exist. rk.5 creates both from a cont-init script and adds `SYS_ADMIN` / `MKNOD` to `privileged`. Upgrade.
 
 **The template did not apply because a config already existed**
 The template is only written when the file is missing. Delete `/app_configs/frigate_rk3588/config.yml` and restart, or add the `detectors: rknn` block by hand.

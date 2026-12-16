@@ -4,7 +4,7 @@ name: Frigate (RK3588)
 # Dockerfile 的 FROM 里，升级时两处要一起改。
 # The version also tags the locally built image; the upstream Rockchip tag
 # lives in the Dockerfile FROM line — bump both together.
-version: "0.18.4-rk.4"
+version: "0.18.4-rk.5"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
@@ -92,8 +92,23 @@ full_access: true
 # Maps to apparmor=unconfined, which upstream Frigate requires.
 apparmor: false
 
+# 除设备权限外还需要两个 capability，给 cont-init 脚本用：
+#   MKNOD     —— 在容器里 mknod 出 /dev/dri/renderD129（Supervisor 不会用
+#                --device 创建设备节点）
+#   SYS_ADMIN —— 把 /device-tree bind 到 /sys/firmware/devicetree/base，让
+#                /proc/device-tree/compatible 可读
+# 两者都是为了满足 rknnlite 初始化时的容器路径检查，详见
+# rootfs/etc/cont-init.d/01-rknn-device-nodes.sh。
+# Two more capabilities for the cont-init script:
+#   MKNOD     - create /dev/dri/renderD129 inside the container (the Supervisor
+#               never passes --device, so the node does not exist otherwise)
+#   SYS_ADMIN - bind /device-tree onto /sys/firmware/devicetree/base so that
+#               /proc/device-tree/compatible resolves
+# Both exist to satisfy rknnlite's container path check; see the cont-init script.
 privileged:
   - PERFMON
+  - SYS_ADMIN
+  - MKNOD
 
 homeassistant_api: true
 hassio_api: true

@@ -3,6 +3,20 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.5
+
+- 修复 RKNN 运行时初始化失败：`Failed to initialize RKNN runtime`，日志里带 `It is detected that some necessary files are missing in the container`。
+- 根因：补丁只解决了 Frigate 自己的 SoC 探测，rknnlite 初始化时还会检查 `/dev/dri/renderD129` 和 `/proc/device-tree/compatible` 是否存在。前者因为 Supervisor 不用 `--device` 而缺失，后者因为 Docker 屏蔽 `/sys/firmware` 而是断链。
+- 新增 cont-init 脚本 `01-rknn-device-nodes.sh`：按 `/sys/class/drm/renderD*/dev` 的主次设备号 mknod 出节点；在 `/sys/firmware` 上盖 tmpfs 并把 `/device-tree` bind 到 `/sys/firmware/devicetree/base`，让 `/proc/device-tree/compatible` 可读。
+- `privileged` 增加 `SYS_ADMIN`、`MKNOD`。
+
+### English
+
+- Fixed RKNN runtime initialisation: `Failed to initialize RKNN runtime`, accompanied by `It is detected that some necessary files are missing in the container`.
+- Root cause: the patch only fixed Frigate's own SoC probe. rknnlite additionally checks that `/dev/dri/renderD129` and `/proc/device-tree/compatible` exist. The former is absent because the Supervisor never passes `--device`; the latter is a dangling symlink because Docker masks `/sys/firmware`.
+- New cont-init script `01-rknn-device-nodes.sh`: creates device nodes from the major:minor in `/sys/class/drm/renderD*/dev`; mounts a tmpfs over `/sys/firmware` and bind-mounts `/device-tree` onto `/sys/firmware/devicetree/base` so `/proc/device-tree/compatible` resolves.
+- `privileged` gains `SYS_ADMIN` and `MKNOD`.
+
 ## 0.18.4-rk.4
 
 - 改回**拉取预构建镜像**：`image: ghcr.io/kylin7226/ha-addon-frigate-rk3588`，安装时不再在设备上构建。
