@@ -1,0 +1,85 @@
+# 简体中文标签。文件名使用 Home Assistant 语言代码 zh-Hans。
+configuration:
+  width:
+    name: 屏幕宽度
+    description: Android 显示宽度（像素）。
+  height:
+    name: 屏幕高度
+    description: Android 显示高度（像素）。
+  fps:
+    name: 刷新率
+    description: 屏幕刷新率，1–120。
+  dpi:
+    name: 屏幕 DPI
+    description: 显示密度。
+  magisk:
+    name: 启用 Magisk
+    description: 启用镜像内置的 Magisk。
+  fake_wifi:
+    name: 启用虚假 WiFi
+    description: 启用虚假 WiFi，让 App 读取到固定的 WiFi 信息。
+  fake_wifi_ssid:
+    name: 虚假 WiFi SSID
+    description: 虚假 WiFi 名称，避免空格。
+  fake_wifi_bssid:
+    name: 虚假 WiFi BSSID
+    description: 虚假 WiFi 接入点 MAC。
+  fake_wifi_mac:
+    name: 虚假 WiFi MAC
+    description: 虚假 WiFi 客户端 MAC。
+  fake_wifi_speed:
+    name: 虚假 WiFi 速率
+    description: 虚假 WiFi 连接速率（Mbps）。
+  adb_secure:
+    name: ADB 授权认证
+    description: 是否启用 ADB 调试授权认证。
+  create_secure_display:
+    name: 创建安全显示器
+    description: 是否创建安全显示器。
+  enable_input_subsys:
+    name: 启用 input 子系统
+    description: 启用 input 子系统，供 scrcpy 物理键鼠使用。
+  power:
+    name: 充电状态
+    description: 虚拟电池充电状态（仅 lineage-24）。
+  battery_level:
+    name: 电池电量
+    description: 虚拟电池电量 0–100（仅 lineage-24）。
+  gles:
+    name: 使用 GLES 渲染
+    description: 使用 GLES 渲染后端（仅 lineage-24）。
+  product_model:
+    name: 设备型号
+    description: ro.product.model，App 读取识别为具体手机。
+  product_manufacturer:
+    name: 设备制造商
+    description: ro.product.manufacturer。
+  product_brand:
+    name: 设备品牌
+    description: ro.product.brand。
+  serialno:
+    name: 设备序列号
+    description: ro.serialno，用于设备指纹。
+  sim_imei:
+    name: SIM 卡 IMEI
+    description: gsm.sim.imei，App 读取识别为真实手机。
+  accel_x:
+    name: 加速度计 X
+    description: 模拟加速度计 X 轴（m/s²）。
+  accel_y:
+    name: 加速度计 Y
+    description: 模拟加速度计 Y 轴（m/s²）。
+  accel_z:
+    name: 加速度计 Z
+    description: 模拟加速度计 Z 轴（m/s²，默认重力 9.81）。
+  gyro_x:
+    name: 陀螺仪 X
+    description: 模拟陀螺仪 X 轴（rad/s）。
+  gyro_y:
+    name: 陀螺仪 Y
+    description: 模拟陀螺仪 Y 轴（rad/s）。
+  gyro_z:
+    name: 陀螺仪 Z
+    description: 模拟陀螺仪 Z 轴（rad/s）。
+network:
+  5555/tcp: ADB 端口（不要暴露到公网）

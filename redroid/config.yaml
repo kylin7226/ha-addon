@@ -1,10 +1,14 @@
 name: Redroid Android (RK3588)
 version: "1.0.0"
 slug: redroid
-description: Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
+description: 在 Rock 5B / RK3588 上运行 Android（redroid-rk3588）｜Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
 url: https://github.com/CNflysky/redroid-rk3588
 arch:
   - aarch64
+homeassistant: "2026.12.0"
+panel_icon: mdi:cellphone
+panel_title: Redroid
+image: ghcr.io/kylin7226/ha-addon-redroid
 startup: application
 boot: manual
 init: false
