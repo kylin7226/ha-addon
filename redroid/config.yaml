@@ -51,6 +51,7 @@ options:
   power: true
   battery_level: 100
   gles: false
+  characteristics: tablet
   product_model: Pixel 7
   product_manufacturer: Google
   product_brand: Google
@@ -79,6 +80,7 @@ schema:
   power: bool
   battery_level: int(0,100)
   gles: bool
+  characteristics: str(1,32)
   product_model: str(1,64)
   product_manufacturer: str(1,64)
   product_brand: str(1,64)

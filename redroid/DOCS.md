@@ -42,6 +42,7 @@ scrcpy --tcpip=<HAOS_IP>:5555
 ### 配置项
 
 见应用页面的「配置」标签。常用：`width`/`height`/`fps`/`dpi` 屏幕，`magisk`、`fake_wifi`，
+设备形态 `characteristics`（`tablet` 平板/`default` 手机/`tv`，平板无 SIM/IMEI），
 设备指纹 `product_model`/`product_manufacturer`/`product_brand`/`serialno`/`sim_imei`，
 传感器 `accel_x/y/z`（加速度计 m/s²）与 `gyro_x/y/z`（陀螺仪 rad/s）。
 

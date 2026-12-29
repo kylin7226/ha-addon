@@ -152,6 +152,7 @@ ENABLE_INPUT_SUBSYS=$(opt_bool enable_input_subsys 0)
 POWER=$(opt_bool power 1)
 BATTERY_LEVEL=$(opt_int battery_level 100)
 GLES=$(opt_bool gles 0)
+CHARACTERISTICS=$(opt_str characteristics tablet)
 PRODUCT_MODEL=$(opt_str product_model "Pixel 7")
 PRODUCT_MANUFACTURER=$(opt_str product_manufacturer Google)
 PRODUCT_BRAND=$(opt_str product_brand Google)
@@ -173,7 +174,7 @@ set -- \
     "androidboot.redroid_create_secure_display=$CREATE_SECURE_DISPLAY" \
     "androidboot.redroid_enable_input_subsys=$ENABLE_INPUT_SUBSYS" \
     "ro.adb.secure=$ADB_SECURE" \
-    "ro.build.characteristics=default" \
+    "ro.build.characteristics=$CHARACTERISTICS" \
     "androidboot.redroid_power=$POWER" \
     "androidboot.redroid_battery_level=$BATTERY_LEVEL" \
     "androidboot.redroid_gles=$GLES" \
@@ -181,13 +182,19 @@ set -- \
     "ro.product.manufacturer=$PRODUCT_MANUFACTURER" \
     "ro.product.brand=$PRODUCT_BRAND" \
     "ro.serialno=$SERIALNO" \
-    "gsm.sim.imei=$SIM_IMEI" \
     "androidboot.redroid.accel_x=$ACCEL_X" \
     "androidboot.redroid.accel_y=$ACCEL_Y" \
     "androidboot.redroid.accel_z=$ACCEL_Z" \
     "androidboot.redroid.gyro_x=$GYRO_X" \
     "androidboot.redroid.gyro_y=$GYRO_Y" \
     "androidboot.redroid.gyro_z=$GYRO_Z"
+
+# Tablets have no SIM slot, so apps that authenticate via IMEI should not see one.
+# Only pass gsm.sim.imei for non-tablet form factors (e.g. default / tv).
+case "$CHARACTERISTICS" in
+    tablet) ;;
+    *) set -- "$@" "gsm.sim.imei=$SIM_IMEI" ;;
+esac
 
 if [ "$MAGISK" = "1" ]; then
     set -- "$@" androidboot.redroid_magisk=1

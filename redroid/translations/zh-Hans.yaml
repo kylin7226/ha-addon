@@ -48,6 +48,9 @@ configuration:
   gles:
     name: 使用 GLES 渲染
     description: 使用 GLES 渲染后端（仅 lineage-24）。
+  characteristics:
+    name: 设备形态
+    description: ro.build.characteristics，如 tablet（平板，无 SIM/IMEI）、default（手机）、tv。
   product_model:
     name: 设备型号
     description: ro.product.model，App 读取识别为具体手机。

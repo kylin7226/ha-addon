@@ -47,6 +47,9 @@ configuration:
   gles:
     name: Use GLES rendering
     description: Use the GLES rendering backend (lineage-24 only).
+  characteristics:
+    name: Device characteristics
+    description: ro.build.characteristics, e.g. tablet (no SIM/IMEI), default (phone), tv.
   product_model:
     name: Device model
     description: ro.product.model, apps read it as a specific phone.

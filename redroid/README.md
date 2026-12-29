@@ -144,11 +144,12 @@ ls -l /lib/firmware/mali_csffw.bin
 | `power` | `true` | `androidboot.redroid_power` | 充电状态（仅 lineage-24） |
 | `battery_level` | `100` | `androidboot.redroid_battery_level` | 电池电量（仅 lineage-24） |
 | `gles` | `false` | `androidboot.redroid_gles` | 使用 GLES 渲染后端（仅 lineage-24） |
+| `characteristics` | `tablet` | `ro.build.characteristics` | 设备形态：`tablet`（平板，无 SIM/IMEI）、`default`（手机）、`tv` |
 | `product_model` | `Pixel 7` | `ro.product.model` | 设备型号，App 读取识别为具体手机 |
 | `product_manufacturer` | `Google` | `ro.product.manufacturer` | 设备制造商 |
 | `product_brand` | `Google` | `ro.product.brand` | 设备品牌 |
 | `serialno` | `redroid001` | `ro.serialno` | 设备序列号，用于设备指纹 |
-| `sim_imei` | `358240051111110` | `gsm.sim.imei` | 模拟 SIM 卡 IMEI，App 读取识别为真实手机 |
+| `sim_imei` | `358240051111110` | `gsm.sim.imei` | 模拟 SIM 卡 IMEI，App 读取识别为真实手机；`characteristics=tablet` 时不下发 |
 | `accel_x` | `0` | `androidboot.redroid.accel_x` | 加速度计 X 轴（m/s²） |
 | `accel_y` | `0` | `androidboot.redroid.accel_y` | 加速度计 Y 轴（m/s²） |
 | `accel_z` | `9.81` | `androidboot.redroid.accel_z` | 加速度计 Z 轴（m/s²，默认重力） |
