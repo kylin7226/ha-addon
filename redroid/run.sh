@@ -1,0 +1,206 @@
+#!/system/bin/sh
+
+OPTIONS=/data/options.json
+
+log() {
+    echo "[redroid] $*"
+}
+
+die() {
+    echo "[redroid] ERROR: $*" >&2
+    exit 1
+}
+
+json_raw() {
+    [ -f "$OPTIONS" ] || return 0
+    sed -n 's/^[[:space:]]*"'"$1"'"[[:space:]]*:[[:space:]]*\(.*\)$/\1/p' "$OPTIONS" \
+        | head -n 1 \
+        | sed 's/,[[:space:]]*$//'
+}
+
+opt_bool() {
+    value=$(json_raw "$1")
+    case "$value" in
+        true) echo 1 ;;
+        false) echo 0 ;;
+        *) echo "$2" ;;
+    esac
+}
+
+opt_int() {
+    value=$(json_raw "$1")
+    case "$value" in
+        ''|*[!0-9]*) echo "$2" ;;
+        *) echo "$value" ;;
+    esac
+}
+
+opt_float() {
+    value=$(json_raw "$1")
+    case "$value" in
+        ''|*[!0-9.]*) echo "$2" ;;
+        *) echo "$value" ;;
+    esac
+}
+
+opt_str() {
+    value=$(json_raw "$1")
+    case "$value" in
+        \"*\")
+            value=${value#\"}
+            value=${value%\"}
+            printf '%s' "$value" | sed 's/\\"/"/g; s/\\\\/\\/g'
+            ;;
+        *)
+            printf '%s' "$2"
+            ;;
+    esac
+}
+
+setup_dev() {
+    # Supervisor bind-mounts the host /dev read-only. Replace it with a
+    # container-private tmpfs and copy the host device nodes into it so Android
+    # can create /dev/binderfs and /dev/__properties__ without touching host /dev.
+    if mkdir -p /tmp/redroid-host-dev 2>/dev/null \
+        && { mount -o bind /dev /tmp/redroid-host-dev 2>/dev/null \
+            || mount -o rbind /dev /tmp/redroid-host-dev 2>/dev/null; }; then
+        if mount -t tmpfs -o mode=0755,size=64m tmpfs /dev 2>/dev/null; then
+            mkdir -p /dev/shm /dev/mqueue 2>/dev/null
+            mount -t tmpfs -o mode=1777,size=64m tmpfs /dev/shm 2>/dev/null
+            mount -t mqueue mqueue /dev/mqueue 2>/dev/null
+
+            for path in /tmp/redroid-host-dev/*; do
+                [ -e "$path" ] || continue
+                [ -L "$path" ] && continue
+                name=${path##*/}
+                case "$name" in
+                    pts|shm|mqueue|hugepages|binderfs|binder|hwbinder|vndbinder)
+                        continue
+                        ;;
+                esac
+                if [ -d "$path" ]; then
+                    mkdir -p "/dev/$name" 2>/dev/null
+                    if ! mount -o bind "$path" "/dev/$name" 2>/dev/null; then
+                        rmdir "/dev/$name" 2>/dev/null
+                    fi
+                else
+                    : > "/dev/$name" 2>/dev/null
+                    if ! mount -o bind "$path" "/dev/$name" 2>/dev/null; then
+                        rm -f "/dev/$name"
+                    fi
+                fi
+            done
+
+            ln -sf /proc/self/fd /dev/fd 2>/dev/null
+            ln -sf /proc/self/fd/0 /dev/stdin 2>/dev/null
+            ln -sf /proc/self/fd/1 /dev/stdout 2>/dev/null
+            ln -sf /proc/self/fd/2 /dev/stderr 2>/dev/null
+            return 0
+        fi
+    fi
+
+    log "tmpfs /dev setup failed, remounting /dev read-write"
+    if mount -o remount,rw /dev 2>/dev/null \
+        && : > /dev/.redroid-rw-test 2>/dev/null; then
+        rm -f /dev/.redroid-rw-test
+        return 0
+    fi
+
+    return 1
+}
+
+if ! grep -q binder /proc/filesystems; then
+    die "binderfs not found in /proc/filesystems. Enable CONFIG_ANDROID_BINDER_IPC=y and CONFIG_ANDROID_BINDERFS=y in the host kernel."
+fi
+
+if [ ! -r /proc/pressure/memory ]; then
+    log "WARN: /proc/pressure/memory not readable (CONFIG_PSI=y is required by Android)"
+fi
+
+if ! setup_dev; then
+    die "Unable to prepare a writable /dev; Android init needs to create /dev/binderfs. Check that SYS_ADMIN is granted and protection mode is disabled."
+fi
+
+if [ ! -c /dev/mali0 ]; then
+    die "Mali GPU device /dev/mali0 not found. This image needs the Rockchip Mali CSF kbase driver (CONFIG_MALI_VALHALL/CONFIG_MALI_BIFROST), not mainline Panthor."
+fi
+
+if [ ! -d /dev/dma_heap ]; then
+    die "DMA-BUF heap directory /dev/dma_heap not found. Enable CONFIG_DMABUF_HEAPS=y, CONFIG_DMABUF_HEAPS_SYSTEM=y and CONFIG_DMABUF_HEAPS_CMA=y."
+fi
+
+if [ ! -c /dev/dma_heap/system-uncached ]; then
+    log "WARN: /dev/dma_heap/system-uncached not found. CNflysky's envcheck expects this vendor heap; if Android fails to start, add it to the kernel."
+fi
+
+mount -o remount,rw /sys 2>/dev/null
+mount -o remount,rw /proc/sys 2>/dev/null
+
+WIDTH=$(opt_int width 1080)
+HEIGHT=$(opt_int height 1920)
+FPS=$(opt_int fps 60)
+DPI=$(opt_int dpi 320)
+MAGISK=$(opt_bool magisk 0)
+FAKE_WIFI=$(opt_bool fake_wifi 0)
+FAKE_WIFI_SSID=$(opt_str fake_wifi_ssid FakeWiFi)
+FAKE_WIFI_BSSID=$(opt_str fake_wifi_bssid 66:55:44:33:22:11)
+FAKE_WIFI_MAC=$(opt_str fake_wifi_mac 11:22:33:44:55:66)
+FAKE_WIFI_SPEED=$(opt_int fake_wifi_speed 866)
+ADB_SECURE=$(opt_bool adb_secure 1)
+CREATE_SECURE_DISPLAY=$(opt_bool create_secure_display 1)
+ENABLE_INPUT_SUBSYS=$(opt_bool enable_input_subsys 0)
+POWER=$(opt_bool power 1)
+BATTERY_LEVEL=$(opt_int battery_level 100)
+GLES=$(opt_bool gles 0)
+PRODUCT_MODEL=$(opt_str product_model "Pixel 7")
+PRODUCT_MANUFACTURER=$(opt_str product_manufacturer Google)
+PRODUCT_BRAND=$(opt_str product_brand Google)
+SERIALNO=$(opt_str serialno redroid001)
+SIM_IMEI=$(opt_str sim_imei 358240051111110)
+ACCEL_X=$(opt_float accel_x 0)
+ACCEL_Y=$(opt_float accel_y 0)
+ACCEL_Z=$(opt_float accel_z 9.81)
+GYRO_X=$(opt_float gyro_x 0)
+GYRO_Y=$(opt_float gyro_y 0)
+GYRO_Z=$(opt_float gyro_z 0)
+
+set -- \
+    androidboot.hardware=redroid \
+    "androidboot.redroid_width=$WIDTH" \
+    "androidboot.redroid_height=$HEIGHT" \
+    "androidboot.redroid_fps=$FPS" \
+    "androidboot.redroid_dpi=$DPI" \
+    "androidboot.redroid_create_secure_display=$CREATE_SECURE_DISPLAY" \
+    "androidboot.redroid_enable_input_subsys=$ENABLE_INPUT_SUBSYS" \
+    "ro.adb.secure=$ADB_SECURE" \
+    "ro.build.characteristics=default" \
+    "androidboot.redroid_power=$POWER" \
+    "androidboot.redroid_battery_level=$BATTERY_LEVEL" \
+    "androidboot.redroid_gles=$GLES" \
+    "ro.product.model=$PRODUCT_MODEL" \
+    "ro.product.manufacturer=$PRODUCT_MANUFACTURER" \
+    "ro.product.brand=$PRODUCT_BRAND" \
+    "ro.serialno=$SERIALNO" \
+    "gsm.sim.imei=$SIM_IMEI" \
+    "androidboot.redroid.accel_x=$ACCEL_X" \
+    "androidboot.redroid.accel_y=$ACCEL_Y" \
+    "androidboot.redroid.accel_z=$ACCEL_Z" \
+    "androidboot.redroid.gyro_x=$GYRO_X" \
+    "androidboot.redroid.gyro_y=$GYRO_Y" \
+    "androidboot.redroid.gyro_z=$GYRO_Z"
+
+if [ "$MAGISK" = "1" ]; then
+    set -- "$@" androidboot.redroid_magisk=1
+fi
+
+if [ "$FAKE_WIFI" = "1" ]; then
+    set -- "$@" \
+        androidboot.redroid_fake_wifi=1 \
+        "androidboot.redroid_fake_wifi_ssid=$FAKE_WIFI_SSID" \
+        "androidboot.redroid_fake_wifi_bssid=$FAKE_WIFI_BSSID" \
+        "androidboot.redroid_fake_wifi_mac=$FAKE_WIFI_MAC" \
+        "androidboot.redroid_fake_wifi_speed=$FAKE_WIFI_SPEED"
+fi
+
+log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE})"
+exec /init "$@"

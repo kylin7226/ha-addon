@@ -1,0 +1,88 @@
+name: Redroid Android (RK3588)
+version: "1.0.0"
+slug: redroid
+description: Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
+url: https://github.com/CNflysky/redroid-rk3588
+arch:
+  - aarch64
+startup: application
+boot: manual
+init: false
+apparmor: false
+full_access: true
+privileged:
+  - SYS_ADMIN
+  - NET_ADMIN
+  - NET_RAW
+  - SYS_NICE
+  - SYS_PTRACE
+  - SYS_RESOURCE
+  - SYS_TIME
+  - MKNOD
+  - AUDIT_WRITE
+  - IPC_LOCK
+  - SETFCAP
+  - DAC_READ_SEARCH
+  - BPF
+ports:
+  5555/tcp: 5555
+ports_description:
+  5555/tcp: ADB port (do not expose to the public network)
+backup: cold
+timeout: 30
+options:
+  width: 1080
+  height: 1920
+  fps: 60
+  dpi: 320
+  magisk: true
+  fake_wifi: true
+  fake_wifi_ssid: FakeWiFi
+  fake_wifi_bssid: 66:55:44:33:22:11
+  fake_wifi_mac: 11:22:33:44:55:66
+  fake_wifi_speed: 866
+  adb_secure: true
+  create_secure_display: true
+  enable_input_subsys: true
+  power: true
+  battery_level: 100
+  gles: false
+  product_model: Pixel 7
+  product_manufacturer: Google
+  product_brand: Google
+  serialno: redroid001
+  sim_imei: "358240051111110"
+  accel_x: 0
+  accel_y: 0
+  accel_z: 9.81
+  gyro_x: 0
+  gyro_y: 0
+  gyro_z: 0
+schema:
+  width: int(1,4096)
+  height: int(1,4096)
+  fps: int(1,120)
+  dpi: int(120,640)
+  magisk: bool
+  fake_wifi: bool
+  fake_wifi_ssid: str(1,32)
+  fake_wifi_bssid: str(1,32)
+  fake_wifi_mac: str(1,32)
+  fake_wifi_speed: int(1,10000)
+  adb_secure: bool
+  create_secure_display: bool
+  enable_input_subsys: bool
+  power: bool
+  battery_level: int(0,100)
+  gles: bool
+  product_model: str(1,64)
+  product_manufacturer: str(1,64)
+  product_brand: str(1,64)
+  serialno: str(1,64)
+  sim_imei: str(1,32)
+  accel_x: float
+  accel_y: float
+  accel_z: float
+  gyro_x: float
+  gyro_y: float
+  gyro_z: float
