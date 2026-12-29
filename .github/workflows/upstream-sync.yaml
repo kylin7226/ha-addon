@@ -1,0 +1,109 @@
+name: Upstream sync
+
+# 每天 04:00 检查上游镜像/发布，若有更新则同步 config.yaml 版本与 CHANGELOG 并推送。
+# Checks upstream images/releases daily at 04:00 (UTC); bumps version + CHANGELOG and pushes.
+#
+# 上游：
+#   frigate_rk3588   -> GitHub release blakeblackshear/frigate（追加 -rk 后缀）
+#   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc（追加 -rockchip 后缀）
+#   redroid          -> Docker Hub cnflysky/redroid-rk3588（Dockerfile 的 REDROID_TAG）
+#
+# 时区：GitHub cron 用 UTC，04:00 UTC = 12:00 北京时间。如需北京凌晨 4 点，改成 '0 20 * * *'。
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync upstream versions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Check upstream and update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          changed=0
+
+          # 在 CHANGELOG 顶部（首个 "## " 之前）插入新版本条目
+          prepend_changelog() {
+            local file="$1" ver="$2"
+            local tmp
+            tmp=$(mktemp)
+            awk -v ver="$ver" '
+              BEGIN { inserted=0 }
+              /^## / && !inserted {
+                print "## " ver
+                print ""
+                print "- 自动跟进上游更新到 " ver "。"
+                print ""
+                print "### English"
+                print ""
+                print "- Auto-synced upstream to " ver "."
+                print ""
+                inserted=1
+              }
+              { print }
+            ' "$file" > "$tmp"
+            mv "$tmp" "$file"
+          }
+
+          # ---- frigate_rk3588: GitHub release + -rk ----
+          cur=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' frigate_rk3588/config.yaml | head -n1)
+          up=$(gh api repos/blakeblackshear/frigate/releases/latest --jq .tag_name 2>/dev/null | sed 's/^v//')
+          up="${up}-rk"
+          echo "frigate: current=$cur upstream=$up"
+          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
+            sed -i "s/^version:.*/version: \"$up\"/" frigate_rk3588/config.yaml
+            prepend_changelog frigate_rk3588/CHANGELOG.md "$up"
+            echo "frigate updated -> $up"
+            changed=1
+          fi
+
+          # ---- go2rtc_rockchip: ghcr tags + -rockchip ----
+          cur=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' go2rtc_rockchip/config.yaml | head -n1)
+          jwt=$(curl -s "https://ghcr.io/token?scope=repository:alexxit/go2rtc:pull&service=ghcr.io" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          up=$(curl -s -H "Authorization: Bearer $jwt" "https://ghcr.io/v2/alexxit/go2rtc/tags/list" \
+                | tr ',' '\n' | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' | tr -d '"' \
+                | sort -V | tail -n1)
+          up="${up}-rockchip"
+          echo "go2rtc: current=$cur upstream=$up"
+          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
+            sed -i "s/^version:.*/version: \"$up\"/" go2rtc_rockchip/config.yaml
+            prepend_changelog go2rtc_rockchip/CHANGELOG.md "$up"
+            echo "go2rtc updated -> $up"
+            changed=1
+          fi
+
+          # ---- redroid: Docker Hub tags（Dockerfile 的 REDROID_TAG）----
+          cur=$(sed -n -E 's/^ARG REDROID_TAG=([[:alnum:]._-]+).*/\1/p' redroid/Dockerfile | head -n1)
+          up=$(curl -s "https://hub.docker.com/v2/repositories/cnflysky/redroid-rk3588/tags?page_size=100" \
+                | tr ',' '\n' | grep -oE '"name":"[^"]+"' | sed 's/"name":"//;s/"//' \
+                | grep -E '^lineage' | head -n1)
+          echo "redroid: current=$cur upstream=$up"
+          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
+            sed -i -E "s/^ARG REDROID_TAG=.*/ARG REDROID_TAG=$up/" redroid/Dockerfile
+            prepend_changelog redroid/CHANGELOG.md "$up"
+            echo "redroid updated -> $up"
+            changed=1
+          fi
+
+          # ---- 提交并推送 ----
+          if [ "$changed" = "1" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "chore: sync upstream versions"
+            git push
+            echo "pushed upstream sync"
+          else
+            echo "all upstreams up to date"
+          fi
