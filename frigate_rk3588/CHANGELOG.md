@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk
+
+- 自动跟进上游更新到 0.18.4-rk。
+
+### English
+
+- Auto-synced upstream to 0.18.4-rk.
+
 ## 0.18.4-rk.6
 
 - 修复中文界面加载失败：Frigate 只带 `zh-CN` / `zh-Hant` 语言包，浏览器上报的语言码是 `zh`，前端请求 `/locales/zh/*.json` 全部 404，界面回落英文。镜像里补了 `zh -> zh-CN`、`zh-TW -> zh-Hant`、`zh-HK -> zh-Hant` 三个别名链接。
