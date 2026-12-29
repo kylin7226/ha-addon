@@ -3,6 +3,16 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 1.11.0-rockchip
+
+- 升级到上游 `alexxit/go2rtc:1.11.0-rockchip`（从 1.10.0 升级）。
+- 配置不变：`full_access`、`host_network`、ingress 1984、`config:rw`。
+
+### English
+
+- Upgraded to upstream `alexxit/go2rtc:1.11.0-rockchip` (from 1.10.0).
+- Configuration unchanged: `full_access`, `host_network`, ingress on 1984, `config:rw`.
+
 ## 1.10.0-rockchip
 
 - 首个版本，基于上游 `alexxit/go2rtc:1.10.0-rockchip`（上游 addon 仍停在 1.9.14）。

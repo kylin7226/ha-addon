@@ -1,8 +1,8 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: go2rtc (RK3588)
-# 版本号同时是镜像 tag：image + ":" + version = alexxit/go2rtc:1.10.0-rockchip
+# 版本号同时是镜像 tag：image + ":" + version = alexxit/go2rtc:1.11.0-rockchip
 # `version` doubles as the image tag; the upstream Rockchip build carries -rockchip.
-version: "1.10.0-rockchip"
+version: "1.11.0-rockchip"
 slug: go2rtc_rockchip
 description: 面向 RK3588 的 go2rtc，开启 Rockchip 硬件转码｜go2rtc for RK3588 with Rockchip hardware transcoding.
 url: "https://github.com/kylin7226/ha-addon/tree/main/go2rtc_rockchip"
