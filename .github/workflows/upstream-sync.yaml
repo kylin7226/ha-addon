@@ -8,11 +8,10 @@ name: Upstream sync
 #   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc（追加 -rockchip 后缀）
 #   redroid          -> Docker Hub cnflysky/redroid-rk3588（Dockerfile 的 REDROID_TAG）
 #
-# 时区：GitHub cron 用 UTC，04:00 UTC = 12:00 北京时间。如需北京凌晨 4 点，改成 '0 20 * * *'。
-
+# 时区：GitHub cron 用 UTC，北京凌晨 4 点（UTC+8）= 20:00 UTC。
 on:
   schedule:
-    - cron: "0 4 * * *"
+    - cron: "0 20 * * *"
   workflow_dispatch:
 
 permissions:
