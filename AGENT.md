@@ -37,7 +37,7 @@
 本仓库以**中文为主、中英双语**：
 
 - 仓库级长文档：`README.md` / `AGENT.md` 为中文，英文版为同名 `.en.md`，两版顶部互相加一行语言导航。
-- 商店内文件：`example_app/README.md`、`DOCS.md`、`CHANGELOG.md` 只能是一个文件（Supervisor 只读这一个），因此**同文件内中文在前、英文在后**，用 `---` 分隔，并用 `<a id="zh"></a>` / `<a id="en"></a>` 做锚点。
+- 商店内文件：`<app>/README.md`、`DOCS.md`、`CHANGELOG.md` 只能是一个文件（Supervisor 只读这一个），因此**同文件内中文在前、英文在后**，用 `---` 分隔，并用 `<a id="zh"></a>` / `<a id="en"></a>` 做锚点。
 - 选项标签：`translations/zh-Hans.yaml` + `translations/en.yaml`。语言代码用 `zh-Hans`（不是 `zh-CN`），繁体可另加 `zh-Hant.yaml`。
 - `config.yaml` 的 `name` / `description` **不支持翻译**，只能写一个字符串，因此用中文在前、英文在后的单行双语写法。
 - 代码注释、日志：关键处中英各一行，日志用 `中文 / English` 单行格式。
@@ -68,7 +68,7 @@
 ├── LICENSE
 ├── .devcontainer.json           # Supervisor 开发容器
 ├── .github/workflows/build.yaml # 多架构镜像构建与发布
-└── example_app/                 # 一个 app 一个目录
+└── <app>/                       # 一个 app 一个目录
     ├── config.yaml              # 必需：app 元数据 / 选项 / 网络 / 权限
     ├── Dockerfile               # 本地构建时必需；有 image: 时可不提供
     ├── rootfs/                  # 约定目录，Dockerfile 里 COPY rootfs /
@@ -98,9 +98,9 @@ Supervisor 使用固定 schema 校验，**无法识别的键会被静默忽略**
 必填：
 
 ```yaml
-name: 示例应用 Example App  # 商店显示名，单行双语
+name: 我的应用 My App       # 商店显示名，单行双语
 version: "1.1.0"            # 必须加引号！否则 1.10 会被解析成浮点数 1.1
-slug: example_app           # 唯一 ID，安装后改动等于换了一个新 app
+slug: my_app                # 唯一 ID，安装后改动等于换了一个新 app
 description: ...            # 商店简介，一句话，单行双语
 arch: [aarch64, amd64]      # 与 CI 的 ARCHITECTURES 保持一致
 ```
@@ -153,7 +153,7 @@ bashio::log.info "..."                              # 日志进 Supervisor 日�
 CI 构建并推送 `ghcr.io/kylin7226/<image>`，`config.yaml` 写：
 
 ```yaml
-image: "ghcr.io/kylin7226/ha-addon-example-app"
+image: "ghcr.io/kylin7226/ha-addon-my-app"
 ```
 
 tag 自动取 `version`，所以**发新版本必须同时改 `version`**，否则会一直拉到旧镜像。
@@ -172,7 +172,7 @@ version: "0.18.4-rk"    # → ghcr.io/blakeblackshear/frigate:0.18.4-rk
 
 CI（`.github/workflows/build.yaml`）：
 
-- 触发：push 到 `main`（限 `example_app/**`）、发布 release、手动 `workflow_dispatch`。
+- 触发：push 到 `main`（限 `redroid/**`、`frigate_rk3588/**` 等 app 目录）、发布 release、手动 `workflow_dispatch`。
 - 流程：读 `config.yaml` 的 `version` → 生成 amd64/aarch64 矩阵 → 逐架构构建 → 合并 multi-arch manifest。
 - 权限：`packages: write` + `id-token: write`（Cosign 签名）。
 - 新增 app 时：复制 job，或把 `APP` / `IMAGE_NAME` / labels 改成矩阵变量。
@@ -180,9 +180,7 @@ CI（`.github/workflows/build.yaml`）：
 本地验证（有 Docker 时）：
 
 ```bash
-docker buildx build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.24 \
-  -t example_app:dev ./example_app --load
-docker run --rm -e SUPERVISOR_TOKEN=dummy -v "$PWD/data:/data" -p 8099:8099 example_app:dev
+docker buildx build --platform linux/arm64 -t redroid:dev ./redroid --load
 ```
 
 最贴近真实的测试是 `.devcontainer.json`（内置 Supervisor），或把仓库加进一台测试 HA。
@@ -202,11 +200,11 @@ docker run --rm -e SUPERVISOR_TOKEN=dummy -v "$PWD/data:/data" -p 8099:8099 exam
 
 ```bash
 python3 -c "import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" \
-  repository.yaml example_app/config.yaml \
-  example_app/translations/en.yaml example_app/translations/zh-Hans.yaml \
+  repository.yaml redroid/config.yaml \
+  redroid/translations/en.yaml redroid/translations/zh-Hans.yaml \
   .github/workflows/build.yaml
-bash -n example_app/rootfs/etc/services.d/example_app/run
-find example_app/rootfs -type f -perm -u+x
+sh -n redroid/run.sh
+find frigate_rk3588/rootfs -type f -perm -u+x
 ```
 
 7. 不要删除 `.github/workflows/build.yaml`、`repository.yaml`、`LICENSE`。
@@ -237,15 +235,13 @@ find example_app/rootfs -type f -perm -u+x
 
 ## 9. 新增一个 app
 
-```bash
-cp -r example_app my_app
-```
+新建与 `slug` 同名的目录，按第 3 节的文件清单准备 `config.yaml`、`Dockerfile`、`translations/*.yaml`、`README.md`、`DOCS.md`、`CHANGELOG.md`、`icon.png`、`logo.png`。
 
 然后：
 
-1. `config.yaml`：改 `name`、`slug`、`version`、`description`、`url`，按需删改 `ports` / `map` / `options`。
-2. 目录名改成与 `slug` 相同。
-3. `rootfs/etc/services.d/` 下的服务目录改名，`run` 里换成自己的启动命令。
+1. `config.yaml`：填写 `name`、`slug`、`version`、`description`、`url`，按需增删 `ports` / `map` / `options`。
+2. 目录名保持与 `slug` 相同。
+3. 若使用 `rootfs/`，`rootfs/etc/services.d/` 下的服务目录名与 `slug` 相同，`run` 里写启动命令并以 `exec` 留在前台。
 4. `translations/*.yaml`、`README.md` / `README.en.md`、`DOCS.md`、`CHANGELOG.md` 跟着改。
 5. 根 `README.md` 与 `README.en.md` 的 app 表格各加一行。
-6. 在 `build.yaml` 里补一个构建 job（或扩展矩阵）。
+6. 在 `build.yaml` 里补一组构建 job，并把目录加入 `paths` 触发列表。

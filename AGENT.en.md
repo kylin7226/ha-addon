@@ -42,7 +42,7 @@ This repository is **Chinese-first and bilingual**:
 
 - Long repo-level docs: `README.md` and `AGENT.md` are Chinese; the English
   versions are the same name with `.en.md`. Both carry a language nav line at the top.
-- Store-facing files: `example_app/README.md`, `DOCS.md` and `CHANGELOG.md` can
+- Store-facing files: `<app>/README.md`, `DOCS.md` and `CHANGELOG.md` can
   only be one file each (the Supervisor reads exactly one). Put Chinese first and
   English after, separated by `---`, with `<a id="zh"></a>` / `<a id="en"></a>` anchors.
 - Option labels: `translations/zh-Hans.yaml` + `translations/en.yaml`. The
@@ -82,7 +82,7 @@ ship through different channels.
 ├── LICENSE
 ├── .devcontainer.json           # Supervisor devcontainer
 ├── .github/workflows/build.yaml # multi-arch image build and publish
-└── example_app/                 # one folder per app
+└── <app>/                       # one folder per app
     ├── config.yaml              # required: metadata / options / network / permissions
     ├── Dockerfile               # required for local builds; optional with `image:`
     ├── rootfs/                  # convention, copied via `COPY rootfs /`
@@ -120,9 +120,9 @@ keys** — no error, no warning. A typo is the same as an absent key.
 Required:
 
 ```yaml
-name: 示例应用 Example App  # store name, bilingual on one line
+name: 我的应用 My App       # store name, bilingual on one line
 version: "1.1.0"            # must be quoted, or 1.10 becomes the float 1.1
-slug: example_app           # unique id; changing it later means a different app
+slug: my_app                # unique id; changing it later means a different app
 description: ...            # one-line store description, bilingual
 arch: [aarch64, amd64]      # must match ARCHITECTURES in CI
 ```
@@ -178,7 +178,7 @@ time; rebuild after changing code.
 CI pushes to `ghcr.io/kylin7226/<image>`, and `config.yaml` gets:
 
 ```yaml
-image: "ghcr.io/kylin7226/ha-addon-example-app"
+image: "ghcr.io/kylin7226/ha-addon-my-app"
 ```
 
 The tag is the `version`, so **a new release must bump `version`** or users keep
@@ -207,7 +207,7 @@ failures.
 
 CI (`.github/workflows/build.yaml`):
 
-- Triggers: push to `main` (limited to `example_app/**`), published release, manual `workflow_dispatch`.
+- Triggers: push to `main` (limited to app folders such as `redroid/**`, `frigate_rk3588/**`), published release, manual `workflow_dispatch`.
 - Flow: read `version` from `config.yaml` → build the amd64/aarch64 matrix →
   build per arch → publish a multi-arch manifest.
 - Permissions: `packages: write` and `id-token: write` (Cosign signing).
@@ -216,9 +216,7 @@ CI (`.github/workflows/build.yaml`):
 Local check (with Docker):
 
 ```bash
-docker buildx build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.24 \
-  -t example_app:dev ./example_app --load
-docker run --rm -e SUPERVISOR_TOKEN=dummy -v "$PWD/data:/data" -p 8099:8099 example_app:dev
+docker buildx build --platform linux/arm64 -t redroid:dev ./redroid --load
 ```
 
 The closest thing to a real test is `.devcontainer.json` (it runs a Supervisor),
@@ -244,11 +242,11 @@ Before touching an app:
 
 ```bash
 python3 -c "import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]" \
-  repository.yaml example_app/config.yaml \
-  example_app/translations/en.yaml example_app/translations/zh-Hans.yaml \
+  repository.yaml redroid/config.yaml \
+  redroid/translations/en.yaml redroid/translations/zh-Hans.yaml \
   .github/workflows/build.yaml
-bash -n example_app/rootfs/etc/services.d/example_app/run
-find example_app/rootfs -type f -perm -u+x
+sh -n redroid/run.sh
+find frigate_rk3588/rootfs -type f -perm -u+x
 ```
 
 7. Never delete `.github/workflows/build.yaml`, `repository.yaml` or `LICENSE`.
@@ -279,17 +277,17 @@ find example_app/rootfs -type f -perm -u+x
 
 ## 9. Adding an app
 
-```bash
-cp -r example_app my_app
-```
+Create a folder named after its `slug` and prepare `config.yaml`, `Dockerfile`,
+`translations/*.yaml`, `README.md`, `DOCS.md`, `CHANGELOG.md`, `icon.png` and
+`logo.png` as described in section 3.
 
 Then:
 
-1. `config.yaml`: change `name`, `slug`, `version`, `description`, `url`; trim
-   `ports` / `map` / `options` as needed.
-2. Rename the folder to match `slug`.
-3. Rename the service folder under `rootfs/etc/services.d/` and put your own
-   command in `run`.
+1. `config.yaml`: fill in `name`, `slug`, `version`, `description`, `url`; add or
+   trim `ports` / `map` / `options` as needed.
+2. Keep the folder name equal to `slug`.
+3. If you use `rootfs/`, name the service folder under `rootfs/etc/services.d/`
+   after `slug` and `exec` your foreground command in `run`.
 4. Update `translations/*.yaml`, `README.md` / `README.en.md`, `DOCS.md`, `CHANGELOG.md`.
 5. Add a row to the app table in both root `README.md` and `README.en.md`.
-6. Add a build job in `build.yaml` (or extend the matrix).
+6. Add a job group in `build.yaml` and add the folder to the `paths` trigger list.
