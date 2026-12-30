@@ -14,6 +14,8 @@
 #
 # 本脚本在服务启动前把这两个路径补齐：
 #   1. 按 /sys/class/drm/renderD*/dev 里的主次设备号 mknod 出节点；
+#      rknnlite 硬编码检查 /dev/dri/renderD129，而主线内核把 NPU 暴露为
+#      renderD128，因此额外按 NPU 的主次设备号建一个 renderD129 别名节点；
 #   2. 在 /sys/firmware 上盖一个 tmpfs，把 Supervisor 挂进来的 /device-tree
 #      （config.yaml 里的 devicetree: true）bind 到 /sys/firmware/devicetree/base，
 #      这样 /proc/device-tree/compatible 就能解析到真正的 compatible 文件。
@@ -50,6 +52,40 @@ for sys_node in /sys/class/drm/renderD*; do
         log "WARNING: mknod ${node} (${major}:${minor}) failed, need MKNOD capability"
     fi
 done
+
+# rknnlite 的 _check_container 硬编码检查 /dev/dri/renderD129。
+# HAOS-CN 主线内核的 rknpu 驱动把 NPU 注册为 renderD128，需要建同主次设备号的别名。
+if [ ! -e /dev/dri/renderD129 ]; then
+    npu_dev=""
+    for sys_node in /sys/class/drm/renderD*; do
+        [ -r "${sys_node}/dev" ] || continue
+        case "$(readlink -f "${sys_node}")" in
+            *rknpu*|*npu*) npu_dev=$(cat "${sys_node}/dev"); break ;;
+        esac
+    done
+    if [ -z "${npu_dev}" ]; then
+        count=0
+        for sys_node in /sys/class/drm/renderD*; do
+            [ -r "${sys_node}/dev" ] || continue
+            npu_dev=$(cat "${sys_node}/dev")
+            count=$((count + 1))
+        done
+        [ "${count}" -eq 1 ] || npu_dev=""
+    fi
+    if [ -n "${npu_dev}" ]; then
+        major=${npu_dev%%:*}
+        minor=${npu_dev##*:}
+        mkdir -p /dev/dri
+        if mknod /dev/dri/renderD129 c "${major}" "${minor}" 2>/dev/null; then
+            chmod 666 /dev/dri/renderD129
+            log "created /dev/dri/renderD129 alias (${major}:${minor}) for rknnlite"
+        else
+            log "WARNING: mknod /dev/dri/renderD129 (${major}:${minor}) failed, need MKNOD capability"
+        fi
+    else
+        log "WARNING: NPU render node not found, cannot create /dev/dri/renderD129 alias"
+    fi
+fi
 
 # ------------------------------------------------------------------------------
 # 2) /proc/device-tree/compatible

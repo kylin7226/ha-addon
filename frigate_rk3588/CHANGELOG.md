@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.7
+
+- 修复 HAOS-CN 主线内核下 RKNN 检测初始化失败：rknnlite 硬编码检查 `/dev/dri/renderD129`，而主线 rknpu 驱动把 NPU 暴露为 `renderD128`。`01-rknn-device-nodes.sh` 现在按 NPU 的 `/sys/class/drm/renderD*/dev` 主次设备号额外创建 `/dev/dri/renderD129` 别名节点，无需修改 rknnlite 运行库。
+
+### English
+
+- Fixed RKNN detector initialization on HAOS-CN's mainline kernel: rknnlite hardcodes a check for `/dev/dri/renderD129`, while the mainline rknpu driver exposes the NPU as `renderD128`. `01-rknn-device-nodes.sh` now creates a `/dev/dri/renderD129` alias with the NPU render node's major/minor from `/sys/class/drm/renderD*/dev`.
+
 ## 0.18.4-rk
 
 - 自动跟进上游更新到 0.18.4-rk。
