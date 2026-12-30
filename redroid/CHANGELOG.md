@@ -3,6 +3,21 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.1
+
+- 修复容器启动即退出（`exec /system/bin/sh: no such file or directory`）：镜像在 Android
+  init 挂载 `/apex/com.android.runtime` 前 `/system/bin/sh` 与 toybox 的链接是悬空的。
+  Dockerfile 改为多阶段构建，把镜像自带的 bootstrap linker 与库预填到
+  `/apex/com.android.runtime`，init 启动后挂载真实 apex 覆盖。
+
+### English
+
+- Fix container exiting immediately on start (`exec /system/bin/sh: no such file or
+  directory`): before Android init mounts `/apex/com.android.runtime`, the symlinks used
+  by `/system/bin/sh` and toybox are dangling. The Dockerfile now uses a multi-stage build
+  to pre-fill `/apex/com.android.runtime` with the image's bootstrap linker and libs; init
+  mounts the real apex over them.
+
 ## 1.0.0
 
 - 首个版本：基于上游 `cnflysky/redroid-rk3588:lineage-24`（LineageOS 24 / Android 17）派生，

@@ -240,8 +240,9 @@ ARG REDROID_TAG=lineage-20
 
 Supervisor 启动加载项时会把宿主机 `/dev` 以**只读** bind mount 挂到容器 `/dev`，
 而 redroid 的 Android init 需要在 `/dev` 下创建 `/dev/binderfs`、`/dev/__properties__`
-等目录并挂载 binderfs。因此本加载项在 `Dockerfile` 中覆盖 entrypoint 为
-`/redroid-run.sh`，启动脚本会：
+等目录并挂载 binderfs。因此本加载项在 `Dockerfile` 中把 entrypoint 设为
+`/system/bin/sh /redroid-run.sh`，并预填 `/apex/com.android.runtime`（Android init
+挂载真实 apex 前 `/system/bin/sh` 与 toybox 才能执行），启动脚本会：
 
 1. 检查 binderfs、PSI 等内核前提；
 2. 将宿主机 `/dev` 只读挂到一个临时目录，在容器内挂载私有 tmpfs 到 `/dev`，
