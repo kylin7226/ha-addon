@@ -3,6 +3,18 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.6
+
+- 给默认选项中的 `fake_wifi_bssid`、`fake_wifi_mac` 加引号：未加引号的
+  `66:55:44:33:22:11` 会被 YAML 解析成整数，导致 Supervisor 校验
+  `fake_wifi_bssid: str` 失败、应用无法启动。
+
+### English
+
+- Quote `fake_wifi_bssid` and `fake_wifi_mac` defaults: unquoted
+  `66:55:44:33:22:11` is parsed by YAML as an integer, failing Supervisor's
+  `fake_wifi_bssid: str` schema validation and preventing startup.
+
 ## 1.0.5
 
 - 移除配置中 Supervisor 不接受的能力 `SYSLOG`、`BLOCK_SUSPEND`、`WAKE_ALARM`。
