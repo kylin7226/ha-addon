@@ -76,6 +76,10 @@ HAOS-CN 当前使用的是主线 Panthor + 无 libmali blob，因此需要在 HA
 > 内核 panic（`kbase_reg_write32` / `kbase_pm_init_hw`），导致整机硬复位。
 > 因此默认使用 `gpu_mode: guest`（软件渲染，不向容器暴露 `/dev/mali0`）；
 > 只有在使用厂商 BSP 内核且 Mali kbase 正常的环境才能设为 `host`。
+> 该镜像（LineageOS 24 / Android 17）的 `surfaceflinger` 依赖 Vulkan/EGL
+> RenderEngine，在无 GPU 的 guest 模式下会报 `Could not initialize Vulkan RenderEngine!`
+> 或 `no suitable EGLConfig found` 并循环重启；host 不再 panic、ADB 可连接，
+> 但 Android 无法完成 `sys.boot_completed`，完整图形界面需厂商 Mali kbase 支持。
 
 ### 5. 其他建议
 

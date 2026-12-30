@@ -8,6 +8,7 @@ The version must match `version` in `config.yaml`.
 - 新增 `gpu_mode` 选项，默认 `guest`（软件渲染，并下发 `androidboot.redroid_gpu_mode=guest`、不向容器复制 `/dev/mali0`）。
 - 根因：HAOS-CN 主线内核下厂商 `valhall_kbase` 的供电域时序与主线不兼容，Android `surfaceflinger` 打开 `/dev/mali0` 时在 `kbase_pm_init_hw` → `kbase_reg_write32` 触发 `Asynchronous SError Interrupt`（`0xbe000011`）内核 panic，导致整机硬复位；此前所有 sysrq/cgroup 修补都无法阻止这一硬件错误。
 - 设为 `host` 才要求 `/dev/mali0`，适用于厂商 BSP 内核且 Mali kbase 正常的环境。
+- 实机验证（`guest`）：宿主不再 panic/复位，容器保持运行、ADB 可连接并读取 Android 17 属性；但该 LineageOS 24 镜像的 `surfaceflinger` 强依赖 Vulkan/EGL RenderEngine，无 GPU 时会循环崩溃，Android 达不到 `sys.boot_completed`，完整图形界面仍需厂商 Mali kbase。
 
 ### English
 
