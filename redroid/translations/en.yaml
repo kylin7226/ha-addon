@@ -47,6 +47,9 @@ configuration:
   gles:
     name: Use GLES rendering
     description: Use the GLES rendering backend (lineage-24 only).
+  gpu_mode:
+    name: GPU mode
+    description: guest = software rendering (required on HAOS-CN mainline kernel); host = Rockchip Mali kbase GPU acceleration.
   characteristics:
     name: Device characteristics
     description: ro.build.characteristics, e.g. tablet (no SIM/IMEI), default (phone), tv.

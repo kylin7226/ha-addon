@@ -57,6 +57,8 @@ opt_str() {
     esac
 }
 
+GPU_MODE=$(opt_str gpu_mode guest)
+
 setup_dev() {
     # Supervisor bind-mounts the host /dev read-only. Replace it with a
     # container-private tmpfs and copy the host device nodes into it so Android
@@ -78,6 +80,9 @@ setup_dev() {
                         continue
                         ;;
                 esac
+                if [ "$GPU_MODE" != "host" ] && [ "$name" = "mali0" ]; then
+                    continue
+                fi
                 if [ -d "$path" ]; then
                     mkdir -p "/dev/$name" 2>/dev/null
                     cp -a "$path"/. "/dev/$name/" 2>/dev/null
@@ -116,8 +121,12 @@ if ! setup_dev; then
     die "Unable to prepare a writable /dev; Android init needs to create /dev/binderfs. Check that SYS_ADMIN is granted and protection mode is disabled."
 fi
 
-if [ ! -c /dev/mali0 ]; then
-    die "Mali GPU device /dev/mali0 not found. This image needs the Rockchip Mali CSF kbase driver (CONFIG_MALI_VALHALL/CONFIG_MALI_BIFROST), not mainline Panthor."
+if [ "$GPU_MODE" = "host" ]; then
+    if [ ! -c /dev/mali0 ]; then
+        die "Mali GPU device /dev/mali0 not found. This image needs the Rockchip Mali CSF kbase driver (CONFIG_MALI_VALHALL/CONFIG_MALI_BIFROST), not mainline Panthor."
+    fi
+else
+    log "GPU mode=$GPU_MODE (software rendering); /dev/mali0 is not exposed to Android"
 fi
 
 if [ ! -d /dev/dma_heap ]; then
@@ -223,6 +232,7 @@ GYRO_Z=$(opt_float gyro_z 0)
 
 set -- \
     androidboot.hardware=redroid \
+    "androidboot.redroid_gpu_mode=$GPU_MODE" \
     "androidboot.redroid_width=$WIDTH" \
     "androidboot.redroid_height=$HEIGHT" \
     "androidboot.redroid_fps=$FPS" \
@@ -265,5 +275,5 @@ if [ "$FAKE_WIFI" = "1" ]; then
         "androidboot.redroid_fake_wifi_speed=$FAKE_WIFI_SPEED"
 fi
 
-log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE})"
+log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, gpu=${GPU_MODE}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE})"
 exec /init "$@"

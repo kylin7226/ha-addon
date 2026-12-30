@@ -48,6 +48,9 @@ configuration:
   gles:
     name: 使用 GLES 渲染
     description: 使用 GLES 渲染后端（仅 lineage-24）。
+  gpu_mode:
+    name: GPU 模式
+    description: guest 为软件渲染（HAOS-CN 主线内核需用此模式），host 为 Rockchip Mali kbase 硬件加速。
   characteristics:
     name: 设备形态
     description: ro.build.characteristics，如 tablet（平板，无 SIM/IMEI）、default（手机）、tv。

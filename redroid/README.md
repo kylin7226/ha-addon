@@ -71,6 +71,12 @@ CONFIG_MALI_BIFROST=y
 HAOS-CN 当前使用的是主线 Panthor + 无 libmali blob，因此需要在 HAOS-CN 中改成
 厂商 Mali CSF kbase 驱动并准备匹配的 `mali_csffw.bin`，否则加载项会直接报错退出。
 
+> 实机结论：HAOS-CN 的 `valhall_kbase` 在主线内核上供电域时序不匹配，Android
+> `surfaceflinger` 打开 `/dev/mali0` 会触发 `Asynchronous SError Interrupt`
+> 内核 panic（`kbase_reg_write32` / `kbase_pm_init_hw`），导致整机硬复位。
+> 因此默认使用 `gpu_mode: guest`（软件渲染，不向容器暴露 `/dev/mali0`）；
+> 只有在使用厂商 BSP 内核且 Mali kbase 正常的环境才能设为 `host`。
+
 ### 5. 其他建议
 
 - `CONFIG_ARM64_VA_BITS=39`：CNflysky 推荐值；当前 HAOS-CN 为 48，部分 App 可能崩溃
@@ -141,6 +147,7 @@ ls -l /lib/firmware/mali_csffw.bin
 | `power` | `true` | `androidboot.redroid_power` | 充电状态（仅 lineage-24） |
 | `battery_level` | `100` | `androidboot.redroid_battery_level` | 电池电量（仅 lineage-24） |
 | `gles` | `false` | `androidboot.redroid_gles` | 使用 GLES 渲染后端（仅 lineage-24） |
+| `gpu_mode` | `guest` | `androidboot.redroid_gpu_mode` | `guest` 软件渲染（HAOS-CN 主线内核必须），`host` 使用厂商 Mali kbase 硬件加速 |
 | `characteristics` | `tablet` | `ro.build.characteristics` | 设备形态：`tablet`（平板，无 SIM/IMEI）、`default`（手机）、`tv` |
 | `product_model` | `Pixel 7` | `ro.product.model` | 设备型号，App 读取识别为具体手机 |
 | `product_manufacturer` | `Google` | `ro.product.manufacturer` | 设备制造商 |

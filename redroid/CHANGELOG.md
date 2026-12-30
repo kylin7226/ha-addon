@@ -3,6 +3,18 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.10
+
+- 新增 `gpu_mode` 选项，默认 `guest`（软件渲染，并下发 `androidboot.redroid_gpu_mode=guest`、不向容器复制 `/dev/mali0`）。
+- 根因：HAOS-CN 主线内核下厂商 `valhall_kbase` 的供电域时序与主线不兼容，Android `surfaceflinger` 打开 `/dev/mali0` 时在 `kbase_pm_init_hw` → `kbase_reg_write32` 触发 `Asynchronous SError Interrupt`（`0xbe000011`）内核 panic，导致整机硬复位；此前所有 sysrq/cgroup 修补都无法阻止这一硬件错误。
+- 设为 `host` 才要求 `/dev/mali0`，适用于厂商 BSP 内核且 Mali kbase 正常的环境。
+
+### English
+
+- Added `gpu_mode` (default `guest`): pass `androidboot.redroid_gpu_mode=guest` and stop copying `/dev/mali0` into the container.
+- Root cause: on HAOS-CN's mainline kernel the vendor `valhall_kbase` power-domain sequence is incompatible; when Android `surfaceflinger` opens `/dev/mali0`, `kbase_pm_init_hw` → `kbase_reg_write32` raises `Asynchronous SError Interrupt` (`0xbe000011`) and panics the host. No sysrq/cgroup fix can prevent this hardware fault.
+- Only `host` mode requires `/dev/mali0`, for vendor BSP kernels with a working Mali kbase driver.
+
 ## 1.0.9
 
 - 修正 `1.0.8` 的 Dockerfile 阶段顺序：补丁后的 `/system/bin/init` 现在与预填 `/apex/com.android.runtime` 位于同一个最终阶段，避免 `/system/bin/sh` 找不到 bootstrap 库而报 `exec /system/bin/sh: no such file or directory`。

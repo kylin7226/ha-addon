@@ -1,5 +1,5 @@
 name: Redroid Android (RK3588)
-version: "1.0.9"
+version: "1.0.10"
 slug: redroid
 description: 在 Rock 5B / RK3588 上运行 Android（redroid-rk3588）｜Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
 url: https://github.com/CNflysky/redroid-rk3588
@@ -51,6 +51,7 @@ options:
   power: true
   battery_level: 100
   gles: false
+  gpu_mode: guest
   characteristics: tablet
   product_model: Pixel 7
   product_manufacturer: Google
@@ -80,6 +81,7 @@ schema:
   power: bool
   battery_level: int(0,100)
   gles: bool
+  gpu_mode: str(1,16)
   characteristics: str(1,32)
   product_model: str(1,64)
   product_manufacturer: str(1,64)
