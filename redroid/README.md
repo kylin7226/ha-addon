@@ -43,16 +43,13 @@ HAOS 通用内核配置中已经包含。容器内会检查 `/proc/pressure/memo
 ```
 CONFIG_DMABUF_HEAPS=y
 CONFIG_DMABUF_HEAPS_SYSTEM=y
+CONFIG_DMABUF_HEAPS_SYSTEM_UNCACHED=y
 CONFIG_DMABUF_HEAPS_CMA=y
 ```
 
-HAOS-CN 当前配置已经包含。容器内需要能看到 `/dev/dma_heap/`。
-
-注意：CNflysky 的 `envcheck.sh` 还会检查 `/dev/dma_heap/system-uncached`，
-这是 Rockchip 厂商 dma-heap 驱动提供的堆；主线 Linux 6.18 的
-`drivers/dma-buf/heaps/Kconfig` 没有 `SYSTEM_UNCACHED` 选项。
-LineageOS 版本通常使用普通 system/CMA 堆，但如果启动失败，可能需要移植厂商
-dma-heap 驱动或改用带该驱动的厂商内核。
+HAOS-CN 19.1+ 当前配置已经包含（`SYSTEM_UNCACHED` 由 `rock5b-0006` 补丁提供）。
+容器内需要能看到 `/dev/dma_heap/`，Android 图形分配器会使用
+`/dev/dma_heap/system-uncached`。
 
 ### 4. Mali CSF GPU 驱动与固件
 
@@ -247,7 +244,7 @@ Supervisor 启动加载项时会把宿主机 `/dev` 以**只读** bind mount 挂
 1. 检查 binderfs、PSI 等内核前提；
 2. 将宿主机 `/dev` 只读挂到一个临时目录，在容器内挂载私有 tmpfs 到 `/dev`，
    再把宿主机设备节点（`/dev/mali0`、`/dev/dri`、`/dev/dma_heap`、`/dev/input` 等）
-   绑定到 tmpfs 中（不修改宿主机 `/dev`；tmpfs 失败时回退为直接 remount `/dev` 可写）；
+   复制到 tmpfs 中（不修改宿主机 `/dev`；tmpfs 失败时回退为直接 remount `/dev` 可写）；
 3. 检查 `/dev/mali0`、`/dev/dma_heap`；
 4. 读取 `/data/options.json`，拼接 `androidboot.redroid_*` 参数；
 5. `exec /init ...` 启动 Android（`init: false`，让 Android init 作为容器 PID 1）。
@@ -265,8 +262,7 @@ Supervisor 启动加载项时会把宿主机 `/dev` 以**只读** bind mount 挂
   确认已关闭加载项保护模式，并确认 `SYS_ADMIN` 已授予。
 
 - **提示 `/dev/dma_heap/system-uncached` 缺失**
-  CNflysky `envcheck.sh` 期望该厂商堆；若 Android 无法启动，需要在 HAOS-CN 内核中
-  提供该 dma-heap 设备。
+  Android 图形分配器需要该堆；请升级到包含 `rock5b-0006` 补丁的 HAOS-CN 内核。
 
 - **容器启动后立即退出**
   查看加载项日志和 HAOS 主机 `dmesg`；检查 Mali 固件、设备树、CMA 大小以及是否

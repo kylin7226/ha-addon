@@ -10,8 +10,8 @@ Mali-G610 GPU hardware acceleration.
 ## Kernel prerequisites
 
 The image relies on RK3588 vendor kernel features with no software-rendering fallback. The HAOS-CN
-kernel needs: binder IPC + binderfs, PSI, DMA-BUF heaps (system/CMA), and the Rockchip Mali CSF
-kbase driver (`/dev/mali0` + `mali_csffw.bin`). Mainline Panthor is not supported.
+kernel needs: binder IPC + binderfs, PSI, DMA-BUF heaps (system, system-uncached and CMA), and the
+Rockchip Mali CSF kbase driver (`/dev/mali0` + `mali_csffw.bin`). Mainline Panthor is not supported.
 
 ## Install
 

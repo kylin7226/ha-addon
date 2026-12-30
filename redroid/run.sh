@@ -80,14 +80,9 @@ setup_dev() {
                 esac
                 if [ -d "$path" ]; then
                     mkdir -p "/dev/$name" 2>/dev/null
-                    if ! mount -o bind "$path" "/dev/$name" 2>/dev/null; then
-                        rmdir "/dev/$name" 2>/dev/null
-                    fi
+                    cp -a "$path"/. "/dev/$name/" 2>/dev/null
                 else
-                    : > "/dev/$name" 2>/dev/null
-                    if ! mount -o bind "$path" "/dev/$name" 2>/dev/null; then
-                        rm -f "/dev/$name"
-                    fi
+                    cp -a "$path" "/dev/$name" 2>/dev/null || rm -f "/dev/$name"
                 fi
             done
 
@@ -130,7 +125,7 @@ if [ ! -d /dev/dma_heap ]; then
 fi
 
 if [ ! -c /dev/dma_heap/system-uncached ]; then
-    log "WARN: /dev/dma_heap/system-uncached not found. CNflysky's envcheck expects this vendor heap; if Android fails to start, add it to the kernel."
+    log "WARN: /dev/dma_heap/system-uncached not found. Android graphics allocation needs this heap; update the HAOS-CN kernel (rock5b-0006) if startup fails."
 fi
 
 mount -o remount,rw /sys 2>/dev/null

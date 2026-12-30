@@ -3,6 +3,21 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.2
+
+- 修复只读 `/dev` 下设备节点准备失败的问题：改为把宿主机设备节点复制到容器私有
+  tmpfs，不再对 `/dev` 下节点执行绑定挂载，也不会在失败时删除宿主机设备节点。
+- 更新文档：HAOS-CN 19.1+ 内核已通过 `rock5b-0006` 补丁提供
+  `/dev/dma_heap/system-uncached`。
+
+### English
+
+- Fix device preparation under read-only `/dev`: copy host device nodes into the
+  container-private tmpfs instead of bind-mounting them over `/dev` entries, and never
+  delete host nodes on failure.
+- Update docs: HAOS-CN 19.1+ kernels now provide `/dev/dma_heap/system-uncached` via
+  the `rock5b-0006` patch.
+
 ## 1.0.1
 
 - 修复容器启动即退出（`exec /system/bin/sh: no such file or directory`）：镜像在 Android
