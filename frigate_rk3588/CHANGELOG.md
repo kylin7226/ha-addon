@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.9
+
+- 宿主 WebRTC 端口从 8555 改为 8556（容器内部仍是 8555），避免与 `go2rtc_rockchip`（`host_network` 占用 8555）冲突，使三个应用可同时安装运行。
+
+### English
+
+- Move host WebRTC ports from 8555 to 8556 (container still listens on 8555) to avoid conflicting with `go2rtc_rockchip` (`host_network` uses 8555), allowing all three apps to run together.
+
 ## 0.18.4-rk.8
 
 - 修复 `0.18.4-rk.7` 中 `mknod /dev/dri/renderD129` 因 Supervisor 只读绑定 `/dev` 而报 `EROFS` 的问题：在 `/dev/dri` 上覆盖私有 tmpfs 并复制原有节点后再创建别名。
