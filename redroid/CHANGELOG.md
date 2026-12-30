@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.7
+
+- 修复 Docker 私有 cgroup 命名空间下 Android init 创建 `/sys/fs/cgroup/system/uid_*` 失败（`No such file or directory`）导致的 `bootstrap-apexd-failed` 与宿主硬复位：先将自身移入 `/sys/fs/cgroup/redroid` 子组，再在 cgroup v2 根启用 `cpuset/cpu/io/memory/pids` 控制器，使 Android init 能正常建立按 UID 分组的 cgroup。
+
+### English
+
+- Fixed Android init failing to create `/sys/fs/cgroup/system/uid_*` under Docker's private cgroup namespace (`No such file or directory`), which led to `bootstrap-apexd-failed` and a host hard reset: move PID 1 into `/sys/fs/cgroup/redroid` first, then enable `cpuset/cpu/io/memory/pids` controllers on the cgroup v2 root so Android init can create per-UID cgroups.
+
 ## 1.0.6
 
 - 给默认选项中的 `fake_wifi_bssid`、`fake_wifi_mac` 加引号：未加引号的

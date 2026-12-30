@@ -132,6 +132,21 @@ mount -o remount,rw /sys 2>/dev/null
 mount -o remount,rw /sys/fs/cgroup 2>/dev/null
 mount -o remount,rw /proc/sys 2>/dev/null
 
+# Android init sets up /sys/fs/cgroup/system/uid_* and enables controllers on
+# the cgroup v2 root. Under Docker's private cgroup namespace that root is
+# initially empty and cannot enable controllers while PID 1 lives in it, which
+# makes ueventd/apexd-bootstrap fail with ENOENT and triggers an Android reboot
+# (reaching the host via sysrq). Move into a child cgroup first so the root has
+# no processes and controllers can be enabled.
+if [ -w /sys/fs/cgroup/cgroup.subtree_control ]; then
+    mkdir -p /sys/fs/cgroup/redroid 2>/dev/null
+    if echo $$ > /sys/fs/cgroup/redroid/cgroup.procs 2>/dev/null; then
+        for ctrl in cpuset cpu io memory pids; do
+            echo "+$ctrl" > /sys/fs/cgroup/cgroup.subtree_control 2>/dev/null
+        done
+    fi
+fi
+
 rewrite_rc() {
     f=$1
     shift
