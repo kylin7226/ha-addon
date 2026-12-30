@@ -30,6 +30,17 @@ log() {
 # ------------------------------------------------------------------------------
 # 1) /dev/dri/renderD* 设备节点
 # ------------------------------------------------------------------------------
+# Supervisor 以只读方式绑定宿主 /dev，直接在 /dev/dri 下 mknod 会报 EROFS。
+# 先用私有 tmpfs 覆盖 /dev/dri 并复制原有节点，再补齐缺失的节点与别名。
+if mkdir -p /tmp/dri-host 2>/dev/null \
+    && mount -o bind /dev/dri /tmp/dri-host 2>/dev/null \
+    && mount -t tmpfs -o size=1m,mode=0755 tmpfs /dev/dri 2>/dev/null; then
+    cp -a /tmp/dri-host/. /dev/dri/ 2>/dev/null
+    log "created private tmpfs on /dev/dri"
+else
+    log "WARNING: cannot mount private tmpfs on /dev/dri, mknod may fail"
+fi
+
 for sys_node in /sys/class/drm/renderD*; do
     [ -r "${sys_node}/dev" ] || continue
 

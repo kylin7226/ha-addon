@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.8
+
+- 修复 `0.18.4-rk.7` 中 `mknod /dev/dri/renderD129` 因 Supervisor 只读绑定 `/dev` 而报 `EROFS` 的问题：在 `/dev/dri` 上覆盖私有 tmpfs 并复制原有节点后再创建别名。
+
+### English
+
+- Fixed `mknod /dev/dri/renderD129` failing with `EROFS` in `0.18.4-rk.7` because Supervisor bind-mounts `/dev` read-only: mount a private tmpfs on `/dev/dri`, copy the existing nodes, then create the alias.
+
 ## 0.18.4-rk.7
 
 - 修复 HAOS-CN 主线内核下 RKNN 检测初始化失败：rknnlite 硬编码检查 `/dev/dri/renderD129`，而主线 rknpu 驱动把 NPU 暴露为 `renderD128`。`01-rknn-device-nodes.sh` 现在按 NPU 的 `/sys/class/drm/renderD*/dev` 主次设备号额外创建 `/dev/dri/renderD129` 别名节点，无需修改 rknnlite 运行库。
