@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.10
+
+- 修正 `0.18.4-rk.9` 的端口映射方向：Supervisor 的 `ports` 键是容器端口、值是宿主端口，因此改为 `8555/tcp: 8556`、`8555/udp: 8556`（容器 8555 → 宿主 8556），避开 go2rtc 占用的宿主 8555。
+
+### English
+
+- Fixed the port mapping direction in `0.18.4-rk.9`: Supervisor's `ports` keys are container ports and values are host ports, so use `8555/tcp: 8556` and `8555/udp: 8556` (container 8555 → host 8556) to avoid go2rtc's host 8555.
+
 ## 0.18.4-rk.9
 
 - 宿主 WebRTC 端口从 8555 改为 8556（容器内部仍是 8555），避免与 `go2rtc_rockchip`（`host_network` 占用 8555）冲突，使三个应用可同时安装运行。

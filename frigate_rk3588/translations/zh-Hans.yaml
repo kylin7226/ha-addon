@@ -7,8 +7,8 @@ configuration:
     name: 允许 go2rtc 任意命令
     description: 高级选项。允许 go2rtc 执行任意命令，仅在明确知道风险时开启。
 network:
-  8556/tcp: WebRTC（TCP）
-  8556/udp: WebRTC（UDP）
+  8555/tcp: WebRTC（TCP）
+  8555/udp: WebRTC（UDP）
   8554/tcp: RTSP 转发
   8971/tcp: 需要认证的 Web 界面
   5000/tcp: 免认证 Web 界面（使用 ingress 时不需要）
