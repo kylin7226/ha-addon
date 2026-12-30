@@ -1,5 +1,5 @@
 name: Redroid Android (RK3588)
-version: "1.0.3"
+version: "1.0.4"
 slug: redroid
 description: 在 Rock 5B / RK3588 上运行 Android（redroid-rk3588）｜Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
 url: https://github.com/CNflysky/redroid-rk3588
@@ -22,6 +22,9 @@ privileged:
   - SYS_PTRACE
   - SYS_RESOURCE
   - SYS_TIME
+  - SYSLOG
+  - BLOCK_SUSPEND
+  - WAKE_ALARM
   - MKNOD
   - AUDIT_WRITE
   - IPC_LOCK

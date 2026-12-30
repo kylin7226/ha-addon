@@ -3,6 +3,19 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.4
+
+- 补充 Android init 及系统服务所需的 capability：`SYSLOG`（`bpfloader` 加载 BPF
+  程序）、`BLOCK_SUSPEND` 与 `WAKE_ALARM`（`system_suspend`、音频与电源 HAL），
+  避免关键服务 `cap_set_proc` 失败触发 `reboot_on_failure`。
+
+### English
+
+- Add capabilities required by Android init and system services: `SYSLOG` (for
+  `bpfloader` to load BPF programs), `BLOCK_SUSPEND` and `WAKE_ALARM` (for
+  `system_suspend`, audio and power HALs), preventing critical services from failing
+  `cap_set_proc` and triggering `reboot_on_failure`.
+
 ## 1.0.3
 
 - 修复 Android init 因 `/sys/fs/cgroup` 只读而启动失败的问题：启动前将
