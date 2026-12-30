@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.9
+
+- 修正 `1.0.8` 的 Dockerfile 阶段顺序：补丁后的 `/system/bin/init` 现在与预填 `/apex/com.android.runtime` 位于同一个最终阶段，避免 `/system/bin/sh` 找不到 bootstrap 库而报 `exec /system/bin/sh: no such file or directory`。
+
+### English
+
+- Fixed the Dockerfile stage order in `1.0.8`: the patched `/system/bin/init` now lands in the same final stage as the pre-filled `/apex/com.android.runtime`, avoiding `exec /system/bin/sh: no such file or directory` from missing bootstrap libraries.
+
 ## 1.0.8
 
 - 换用镜像层直接中和 Android 二阶段 init 的宿主 sysrq 写入路径：`/system/bin/init` 在关机看门狗超时、卸载超时时会写 `/proc/sysrq-trigger`（[redroid-doc#946](https://github.com/remote-android/redroid-doc/issues/946)），特权容器下这会直接重启或 panic 宿主机。构建期用等长替换把该路径改为不存在的 `/proc/sysrq-blocked`，使写入无害失败；不再只依赖宿主 `kernel.sysrq = 0` 掩码。
