@@ -184,7 +184,7 @@ patch_init_rc() {
         -e 's|^    capabilities BLOCK_SUSPEND SYS_NICE$|    capabilities SYS_NICE|'
     rewrite_rc /vendor/etc/init/rild.rc \
         -e 's|^    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW$|    capabilities NET_ADMIN NET_RAW|'
-    for f in /system/etc/init/*.rc /system/etc/init/hw/*.rc /vendor/etc/init/*.rc; do
+    for f in /init.rc /system/etc/init/*.rc /system/etc/init/hw/*.rc /vendor/etc/init/*.rc; do
         [ -f "$f" ] || continue
         rewrite_rc "$f" -e '/reboot_on_failure/d'
     done

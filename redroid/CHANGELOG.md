@@ -3,6 +3,16 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.8
+
+- 换用镜像层直接中和 Android 二阶段 init 的宿主 sysrq 写入路径：`/system/bin/init` 在关机看门狗超时、卸载超时时会写 `/proc/sysrq-trigger`（[redroid-doc#946](https://github.com/remote-android/redroid-doc/issues/946)），特权容器下这会直接重启或 panic 宿主机。构建期用等长替换把该路径改为不存在的 `/proc/sysrq-blocked`，使写入无害失败；不再只依赖宿主 `kernel.sysrq = 0` 掩码。
+- `run.sh` 的 `reboot_on_failure` 清理补上根目录 `/init.rc`（此前只处理 `/system/etc/init` 与 `/vendor/etc/init`，漏掉了 `rootdir/init.rc` 里的 boringssl 自检服务）。
+
+### English
+
+- Neutralize Android's host sysrq writes in the image itself: the second-stage `/system/bin/init` writes `/proc/sysrq-trigger` on shutdown watchdog timeout and unmount timeout ([redroid-doc#946](https://github.com/remote-android/redroid-doc/issues/946)); in a privileged container that hits the host and can reboot or panic it. At build time replace the string with an equal-length non-existent path `/proc/sysrq-blocked`, so the write fails harmlessly instead of relying only on the host `kernel.sysrq = 0` mask.
+- Include root `/init.rc` in the `reboot_on_failure` cleanup (previously only `/system/etc/init` and `/vendor/etc/init` were patched, missing the boringssl self-test services in `rootdir/init.rc`).
+
 ## 1.0.7
 
 - 修复 Docker 私有 cgroup 命名空间下 Android init 创建 `/sys/fs/cgroup/system/uid_*` 失败（`No such file or directory`）导致的 `bootstrap-apexd-failed` 与宿主硬复位：先将自身移入 `/sys/fs/cgroup/redroid` 子组，再在 cgroup v2 根启用 `cpuset/cpu/io/memory/pids` 控制器，使 Android init 能正常建立按 UID 分组的 cgroup。

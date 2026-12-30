@@ -20,6 +20,18 @@ COPY --from=base /system/lib64/bootstrap/libc.so /apex/com.android.runtime/lib64
 COPY --from=base /system/lib64/bootstrap/libm.so /apex/com.android.runtime/lib64/bionic/libm.so
 COPY --from=base /system/lib64/bootstrap/libdl.so /apex/com.android.runtime/lib64/bionic/libdl.so
 COPY --from=base /system/lib64/bootstrap/libdl_android.so /apex/com.android.runtime/lib64/bionic/libdl_android.so
+
+# Android's second-stage init writes to /proc/sysrq-trigger on shutdown
+# watchdog timeout and failed unmounts (remote-android/redroid-doc#946).
+# In a privileged container that is the host's sysrq trigger, so a failed
+# Android shutdown can crash or reboot the host. Point init at a non-existent
+# path of the same length so those writes fail harmlessly instead.
+FROM docker.io/library/debian:12 AS initpatch
+COPY --from=base /system/bin/init /tmp/init
+RUN sed -i 's|/proc/sysrq-trigger|/proc/sysrq-blocked|g' /tmp/init
+
+FROM base
+COPY --from=initpatch /tmp/init /system/bin/init
 COPY run.sh /redroid-run.sh
 ENTRYPOINT ["/system/bin/sh", "/redroid-run.sh"]
 
