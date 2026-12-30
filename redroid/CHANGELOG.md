@@ -3,18 +3,23 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
-## 1.0.4
+## 1.0.5
 
-- 补充 Android init 及系统服务所需的 capability：`SYSLOG`（`bpfloader` 加载 BPF
-  程序）、`BLOCK_SUSPEND` 与 `WAKE_ALARM`（`system_suspend`、音频与电源 HAL），
-  避免关键服务 `cap_set_proc` 失败触发 `reboot_on_failure`。
+- 移除配置中 Supervisor 不接受的能力 `SYSLOG`、`BLOCK_SUSPEND`、`WAKE_ALARM`。
+- 在启动 Android init 前修补系统 rc：以不含 `SYSLOG` 的服务替换 apex 中的
+  `bpfloader` 并放宽 `kptr_restrict`，移除 `system_suspend`、音频、健康与
+  RIL 服务对 `BLOCK_SUSPEND`/`WAKE_ALARM` 的请求，并清除 `reboot_on_failure`
+  条目；`/dev` 设备节点复制时跳过宿主看门狗节点。
 
 ### English
 
-- Add capabilities required by Android init and system services: `SYSLOG` (for
-  `bpfloader` to load BPF programs), `BLOCK_SUSPEND` and `WAKE_ALARM` (for
-  `system_suspend`, audio and power HALs), preventing critical services from failing
-  `cap_set_proc` and triggering `reboot_on_failure`.
+- Remove capabilities `SYSLOG`, `BLOCK_SUSPEND` and `WAKE_ALARM` rejected by
+  Supervisor's add-on whitelist.
+- Patch system rc files before starting Android init: replace the apex
+  `bpfloader` with a service that drops `SYSLOG` and relaxes `kptr_restrict`,
+  drop `BLOCK_SUSPEND`/`WAKE_ALARM` from `system_suspend`, audio, health and
+  RIL services, and remove `reboot_on_failure` entries; skip host watchdog
+  nodes when copying device nodes into the private `/dev`.
 
 ## 1.0.3
 

@@ -74,7 +74,7 @@ setup_dev() {
                 [ -L "$path" ] && continue
                 name=${path##*/}
                 case "$name" in
-                    pts|shm|mqueue|hugepages|binderfs|binder|hwbinder|vndbinder)
+                    pts|shm|mqueue|hugepages|binderfs|binder|hwbinder|vndbinder|watchdog*)
                         continue
                         ;;
                 esac
@@ -131,6 +131,51 @@ fi
 mount -o remount,rw /sys 2>/dev/null
 mount -o remount,rw /sys/fs/cgroup 2>/dev/null
 mount -o remount,rw /proc/sys 2>/dev/null
+
+rewrite_rc() {
+    f=$1
+    shift
+    [ -f "$f" ] || return 0
+    sed "$@" "$f" > /tmp/rc.new || return 0
+    cat /tmp/rc.new > "$f"
+    rm -f /tmp/rc.new
+}
+
+# Supervisor's add-on capability whitelist excludes SYSLOG, BLOCK_SUSPEND and
+# WAKE_ALARM; drop them from Android init services before starting init.
+patch_init_rc() {
+    rewrite_rc /system/etc/init/netbpfload.rc \
+        -e 's|^    write /proc/sys/kernel/kptr_restrict 1$|    write /proc/sys/kernel/kptr_restrict 0|' \
+        -e 's|^    exec_start bpfloader$|    exec_start redroid_bpfloader|'
+    if grep -q '^    exec_start redroid_bpfloader$' /system/etc/init/netbpfload.rc \
+        && ! grep -q '^service redroid_bpfloader ' /system/etc/init/netbpfload.rc; then
+        printf '%s\n' '' \
+            'service redroid_bpfloader /apex/com.android.tethering/bin/netbpfload' \
+            '    disabled' \
+            '    capabilities CHOWN SYS_ADMIN NET_ADMIN' \
+            '    group root graphics network_stack net_admin net_bw_acct net_bw_stats net_raw system' \
+            '    user root' \
+            '    file /dev/kmsg w' \
+            '    rlimit memlock 1073741824 1073741824' \
+            '    oneshot' >> /system/etc/init/netbpfload.rc
+    fi
+    rewrite_rc /system/etc/init/android.system.suspend-service.rc \
+        -e 's|^    capabilities BLOCK_SUSPEND$|    capabilities|'
+    rewrite_rc /system/etc/init/audioserver.rc \
+        -e 's|^    capabilities BLOCK_SUSPEND SYS_NICE WAKE_ALARM$|    capabilities SYS_NICE|'
+    rewrite_rc /vendor/etc/init/health-redroid.rc \
+        -e 's|^    capabilities WAKE_ALARM BLOCK_SUSPEND$|    capabilities|'
+    rewrite_rc /vendor/etc/init/android.hardware.audio.service.rc \
+        -e 's|^    capabilities BLOCK_SUSPEND SYS_NICE$|    capabilities SYS_NICE|'
+    rewrite_rc /vendor/etc/init/rild.rc \
+        -e 's|^    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW$|    capabilities NET_ADMIN NET_RAW|'
+    for f in /system/etc/init/*.rc /system/etc/init/hw/*.rc /vendor/etc/init/*.rc; do
+        [ -f "$f" ] || continue
+        rewrite_rc "$f" -e '/reboot_on_failure/d'
+    done
+}
+
+patch_init_rc
 
 WIDTH=$(opt_int width 1080)
 HEIGHT=$(opt_int height 1920)
