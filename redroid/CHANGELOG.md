@@ -3,6 +3,18 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.3
+
+- 修复 Android init 因 `/sys/fs/cgroup` 只读而启动失败的问题：启动前将
+  `/sys/fs/cgroup` 重新挂载为可写，避免 `SetupCgroups` 失败后触发
+  `apexd-bootstrap` 的 `reboot_on_failure`。
+
+### English
+
+- Fix Android init startup failure when `/sys/fs/cgroup` is read-only: remount
+  `/sys/fs/cgroup` read-write before starting init so `SetupCgroups` succeeds and
+  `apexd-bootstrap` no longer triggers `reboot_on_failure`.
+
 ## 1.0.2
 
 - 修复只读 `/dev` 下设备节点准备失败的问题：改为把宿主机设备节点复制到容器私有

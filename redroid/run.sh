@@ -129,6 +129,7 @@ if [ ! -c /dev/dma_heap/system-uncached ]; then
 fi
 
 mount -o remount,rw /sys 2>/dev/null
+mount -o remount,rw /sys/fs/cgroup 2>/dev/null
 mount -o remount,rw /proc/sys 2>/dev/null
 
 WIDTH=$(opt_int width 1080)
