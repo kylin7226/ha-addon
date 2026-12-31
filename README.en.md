@@ -18,7 +18,7 @@ Home Assistant apps (formerly called add-ons) for [Home Assistant OS](https://ww
 | App | Description | Version | Upstream | Architectures |
 | --- | --- | --- | --- | --- |
 | [Frigate (RK3588)](frigate_rk3588/) | Frigate for RK3588 with RKNPU detection and RKMPP hardware decode. | `0.18.4-rk` | [blakeblackshear/frigate](https://github.com/blakeblackshear/frigate) | `aarch64` |
-| [go2rtc (RK3588)](go2rtc_rockchip/) | go2rtc for RK3588 with RKMPP hardware transcoding. | `1.11.0-rockchip` | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | `aarch64` |
+| [go2rtc (RK3588)](go2rtc_rockchip/) | go2rtc for RK3588 with RKMPP hardware transcoding. | `1.11.0-rockchip.1` | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | `aarch64` |
 | [Redroid Android (RK3588)](redroid/) | Android on Rock 5B (LineageOS 24 / Android 17). | `lineage-24` | [CNflysky/redroid-rk3588](https://github.com/CNflysky/redroid-rk3588) | `aarch64` |
 
 > Frigate (RK3588), go2rtc (RK3588) and Redroid need `full_access`; turn off

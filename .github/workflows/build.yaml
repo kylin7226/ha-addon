@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "frigate_rk3588/**"
+      - "go2rtc_rockchip/**"
       - "redroid/**"
       - ".github/workflows/build.yaml"
   release:
@@ -104,6 +105,91 @@ jobs:
           image-name: ha-addon-frigate-rk3588
           image-tags: |
             ${{ needs.frigate-init.outputs.version }}
+            latest
+
+  # ---------------------------------------------------------------------------
+  # go2rtc_rockchip — 基于上游 alexxit/go2rtc:1.11.0-rockchip 的派生镜像，
+  # 只追加启动包装脚本（设备树 bind mount），仅 aarch64
+  # Derived from upstream alexxit/go2rtc:1.11.0-rockchip, adding only the
+  # startup wrapper (device-tree bind mount), aarch64 only
+  # ---------------------------------------------------------------------------
+  go2rtc-init:
+    name: Prepare go2rtc_rockchip
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Read the app version
+        id: version
+        run: |
+          version=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' go2rtc_rockchip/config.yaml | head -n1)
+          if [ -z "$version" ]; then
+            echo "::error::No version found in go2rtc_rockchip/config.yaml"
+            exit 1
+          fi
+          echo "Building go2rtc_rockchip $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Get the build matrix
+        id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
+        with:
+          architectures: '["aarch64"]'
+          image-name: ha-addon-go2rtc-rockchip
+
+  go2rtc-build:
+    name: go2rtc_rockchip ${{ matrix.arch }}
+    needs: go2rtc-init
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # Cosign signing
+      packages: write # push to ghcr.io
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.go2rtc-init.outputs.matrix) }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Build the image
+        uses: home-assistant/builder/actions/build-image@2026.09.0
+        with:
+          arch: ${{ matrix.arch }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          context: "./go2rtc_rockchip"
+          image: ${{ matrix.image }}
+          image-tags: |
+            ${{ needs.go2rtc-init.outputs.version }}
+            latest
+          labels: |
+            io.hass.type=app
+            io.hass.name=go2rtc (RK3588)
+            io.hass.description=go2rtc for RK3588 with RKMPP hardware transcoding and device-tree access for MPP.
+            io.hass.url=https://github.com/kylin7226/ha-addon/tree/main/go2rtc_rockchip
+          push: "true"
+          version: ${{ needs.go2rtc-init.outputs.version }}
+
+  go2rtc-manifest:
+    name: Publish go2rtc_rockchip manifest
+    needs: [go2rtc-init, go2rtc-build]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - name: Publish the multi-arch manifest
+        uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
+        with:
+          architectures: '["aarch64"]'
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          image-name: ha-addon-go2rtc-rockchip
+          image-tags: |
+            ${{ needs.go2rtc-init.outputs.version }}
             latest
 
   # ---------------------------------------------------------------------------

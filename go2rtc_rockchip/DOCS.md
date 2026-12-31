@@ -8,13 +8,15 @@
 
 ## 中文
 
-在 RK3588 上运行的 go2rtc，直接使用上游的 Rockchip 镜像 `alexxit/go2rtc:1.10.0-rockchip`。它和官方/上游 addon 的唯一区别是**补上了 Rockchip 设备权限**，让硬件转码真正可用。
+在 RK3588 上运行的 go2rtc，基于上游 Rockchip 镜像 `alexxit/go2rtc:1.11.0-rockchip` 派生。它和官方/上游 addon 的区别是**补上了 Rockchip 设备权限**，并**修复了容器内设备树断链导致的 `hevc_rkmpp` 初始化失败**，让硬件转码真正可用。
 
 ### 为什么原版不支持硬件加速
 
 go2rtc 启动时会调用 ffmpeg 探测可用的硬件编码器（`h264_rkmpp`、`hevc_rkmpp`、`mjpeg_rkmpp`）。Rockchip 的硬编硬解走 `/dev/mpp_service`，还需要 `/dev/rga`、`/dev/dma_heap`。上游 addon 只声明了 `video: true`、`audio: true`，这些节点进不了容器，探测全部失败，硬件列表就是空的。
 
-本应用用 `full_access` 把设备放开，探测才能通过。镜像本身没问题——`1.10.0-rockchip` 里已经带了 MarcA711 的 rkmpp 版 ffmpeg。
+本应用用 `full_access` 把设备放开，探测才能通过。镜像本身没问题——`1.11.0-rockchip` 里已经带了 MarcA711 的 rkmpp 版 ffmpeg。
+
+另外，Docker 默认用只读 tmpfs 屏蔽 `/sys/firmware`，容器里的 `/proc/device-tree` 是指向 `/sys/firmware/devicetree/base` 的断链。MPP 初始化 `hevc_rkmpp` 时要读 `/proc/device-tree/compatible` 判断 SoC，读不到就报 `Failed to init MPP context: -1`，所以只有 `h264_rkmpp` / `mjpeg_rkmpp` 能通过，`hevc_rkmpp` 是 `ERROR`。本应用在 `config.yaml` 中声明 `devicetree: true`、`privileged: [SYS_ADMIN]`、`apparmor: false`，由镜像的启动脚本在 go2rtc 启动前把 Supervisor 挂入的 `/device-tree` bind 到 `/sys/firmware/devicetree/base`，补齐 `/proc/device-tree/compatible`。
 
 ### 前置条件
 
@@ -92,7 +94,10 @@ curl http://<HA 地址>:1984/api/ffmpeg/hardware
 先确认「保护模式」已关闭；再确认宿主机有 `/dev/mpp_service`。两者都满足还不行，就看 go2rtc 日志里探测命令的报错。
 
 **转码报 `Unknown encoder 'h264_rkmpp'`**
-说明镜像不对——检查应用版本是不是 `1.10.0-rockchip`，以及 `config.yaml` 里 `image` 是否仍是 `alexxit/go2rtc`。
+说明镜像不对——检查应用版本是不是 `1.11.0-rockchip.1`，以及 `config.yaml` 里 `image` 是否指向 `ghcr.io/kylin7226/ha-addon-go2rtc-rockchip`。
+
+**`hevc_rkmpp` 探测是 `ERROR`，日志报 `Failed to init MPP context: -1`**
+说明容器里 `/proc/device-tree/compatible` 不可读。确认应用版本至少为 `1.11.0-rockchip.1`，`config.yaml` 里有 `devicetree: true`、`privileged: [SYS_ADMIN]`、`apparmor: false`；启动日志里应出现 `/proc/device-tree/compatible is now available`。如果只有 `h264_rkmpp` / `mjpeg_rkmpp` 是 `OK`、`hevc_rkmpp` 是 `ERROR`，就是这个问题。
 
 **改了 `go2rtc.yaml` 没生效**
 go2rtc 会监听配置文件变化并自动重载，但部分改动（比如端口）需要重启应用。改完可以先看日志里有没有 reload 记录。
@@ -106,13 +111,15 @@ slug 不同（本应用是 `go2rtc_rockchip`），技术上可以同时装，但
 
 ## English
 
-go2rtc on RK3588, using the upstream Rockchip image `alexxit/go2rtc:1.10.0-rockchip` as-is. The only difference from the upstream add-on is that **Rockchip device permissions are granted**, so hardware transcoding actually works.
+go2rtc on RK3588, derived from the upstream Rockchip image `alexxit/go2rtc:1.11.0-rockchip`. The differences from the upstream add-on are that **Rockchip device permissions are granted** and **the dangling device-tree path inside the container is fixed** (which otherwise makes `hevc_rkmpp` init fail), so hardware transcoding actually works.
 
 ### Why the upstream add-on has no hardware acceleration
 
 At startup go2rtc runs ffmpeg to probe available hardware encoders (`h264_rkmpp`, `hevc_rkmpp`, `mjpeg_rkmpp`). Rockchip transcoding goes through `/dev/mpp_service`, and also needs `/dev/rga` and `/dev/dma_heap`. The upstream add-on only sets `video: true` and `audio: true`; those nodes never reach the container, every probe fails, and the hardware list stays empty.
 
-This app grants the devices via `full_access`, so the probe succeeds. The image itself is fine — `1.10.0-rockchip` already ships the rkmpp-enabled ffmpeg from MarcA711.
+This app grants the devices via `full_access`, so the probe succeeds. The image itself is fine — `1.11.0-rockchip` already ships the rkmpp-enabled ffmpeg from MarcA711.
+
+In addition, Docker masks `/sys/firmware` with a read-only tmpfs by default, so `/proc/device-tree` inside the container is a dangling symlink to `/sys/firmware/devicetree/base`. MPP's `hevc_rkmpp` init reads `/proc/device-tree/compatible` to detect the SoC and fails with `Failed to init MPP context: -1` without it, leaving `h264_rkmpp` / `mjpeg_rkmpp` OK but `hevc_rkmpp` as `ERROR`. This app sets `devicetree: true`, `privileged: [SYS_ADMIN]` and `apparmor: false` in `config.yaml`, and the image's startup wrapper bind-mounts Supervisor's `/device-tree` onto `/sys/firmware/devicetree/base` before starting go2rtc, restoring `/proc/device-tree/compatible`.
 
 ### Prerequisites
 
@@ -190,7 +197,10 @@ Entries like `#video=h264#hardware=rkmpp` in the response mean the probe passed.
 Make sure "Protection mode" is off, and that the host has `/dev/mpp_service`. If both hold, check the go2rtc log for the probe command's error.
 
 **Transcoding fails with `Unknown encoder 'h264_rkmpp'`**
-Wrong image — check the app version is `1.10.0-rockchip` and `image` in `config.yaml` is still `alexxit/go2rtc`.
+Wrong image — check the app version is `1.11.0-rockchip.1` and `image` in `config.yaml` points to `ghcr.io/kylin7226/ha-addon-go2rtc-rockchip`.
+
+**`hevc_rkmpp` probe is `ERROR` with `Failed to init MPP context: -1`**
+`/proc/device-tree/compatible` is not readable in the container. Make sure the app version is at least `1.11.0-rockchip.1` and `config.yaml` has `devicetree: true`, `privileged: [SYS_ADMIN]` and `apparmor: false`; the startup log should show `/proc/device-tree/compatible is now available`. If only `h264_rkmpp` / `mjpeg_rkmpp` are `OK` and `hevc_rkmpp` is `ERROR`, this is the cause.
 
 **Editing `go2rtc.yaml` had no effect**
 go2rtc watches the config file and reloads, but some changes (ports, for example) need an app restart. Check the log for a reload line first.

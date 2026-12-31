@@ -1,17 +1,30 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: go2rtc (RK3588)
-# 版本号同时是镜像 tag：image + ":" + version = alexxit/go2rtc:1.11.0-rockchip
-# `version` doubles as the image tag; the upstream Rockchip build carries -rockchip.
-version: "1.11.0-rockchip"
+# 版本号同时是镜像 tag：<fork 基础版本>.<fork 修订号>，例如
+# 1.11.0-rockchip.1。基础镜像的 tag 写在 Dockerfile 的 FROM 里，升级上游时
+# 两处要一起改（upstream-sync 会自动处理）。
+# `version` doubles as the image tag: <upstream rockchip tag>.<fork revision>,
+# e.g. 1.11.0-rockchip.1. The base image tag lives in the Dockerfile FROM line;
+# bump both together (upstream-sync handles this automatically).
+version: "1.11.0-rockchip.1"
 slug: go2rtc_rockchip
 description: 面向 RK3588 的 go2rtc，开启 Rockchip 硬件转码｜go2rtc for RK3588 with Rockchip hardware transcoding.
 url: "https://github.com/kylin7226/ha-addon/tree/main/go2rtc_rockchip"
 
-# 直接复用上游 Rockchip 镜像，不做任何派生。镜像里已经带了
-# MarcA711/Rockchip-FFmpeg-Builds 的 rkmpp 版 ffmpeg。
-# Reuse the upstream Rockchip image as-is; it already ships the rkmpp-enabled
-# ffmpeg from MarcA711/Rockchip-FFmpeg-Builds.
-image: alexxit/go2rtc
+# 镜像由 CI 基于上游 alexxit/go2rtc:1.11.0-rockchip 派生，推送到
+# ghcr.io/kylin7226/ha-addon-go2rtc-rockchip，安装时直接拉取，不在设备上构建。
+# 必须派生的原因：Supervisor 不会把 app 目录下的 rootfs/ 拷进容器，只有
+# Dockerfile 的 COPY 能往镜像里加文件，而我们需要一个启动包装脚本，在
+# go2rtc 启动前把 /device-tree bind 到 /sys/firmware/devicetree/base，否则
+# 容器里 /proc/device-tree/compatible 断链，MPP 的 hevc_rkmpp 初始化失败。
+# The image is derived from alexxit/go2rtc:1.11.0-rockchip by CI and pushed to
+# ghcr.io/kylin7226/ha-addon-go2rtc-rockchip; it is pulled, not built on device.
+# Deriving is required because the Supervisor never copies an app's rootfs/
+# into the container - only COPY in a Dockerfile can add files, and we need a
+# startup wrapper to bind /device-tree onto /sys/firmware/devicetree/base before
+# go2rtc starts, otherwise /proc/device-tree/compatible is dangling and MPP's
+# hevc_rkmpp init fails.
+image: ghcr.io/kylin7226/ha-addon-go2rtc-rockchip
 
 # Rockchip 只存在于 arm64 平台。
 arch:
@@ -55,6 +68,27 @@ panel_admin: false
 # 代价：必须在应用页面关闭「保护模式」，否则应用无法启动。
 # Trade-off: the user must turn off "Protection mode" on the app page.
 full_access: true
+
+# Docker 默认用只读 tmpfs 屏蔽 /sys/firmware，容器里的 /proc/device-tree
+# 是断链。MPP 初始化 hevc_rkmpp 需要读 /proc/device-tree/compatible 判断
+# SoC，缺少它时 hevc_rkmpp 会报 "Failed to init MPP context: -1"。
+# devicetree: true 会把宿主机的 /sys/firmware/devicetree/base 只读挂到
+# /device-tree，镜像里的启动脚本再把它 bind 到 /sys/firmware/devicetree/base。
+# Docker masks /sys/firmware with a read-only tmpfs, leaving
+# /proc/device-tree dangling inside the container. MPP's hevc_rkmpp init needs
+# /proc/device-tree/compatible to detect the SoC and fails with
+# "Failed to init MPP context: -1" without it. devicetree: true mounts the
+# host's /sys/firmware/devicetree/base read-only at /device-tree; the image's
+# startup wrapper bind-mounts it onto /sys/firmware/devicetree/base.
+devicetree: true
+
+# 挂载 tmpfs 和 bind mount 需要 SYS_ADMIN，默认 AppArmor 配置会拒绝挂载，
+# 因此同时关闭 AppArmor（与 Frigate 应用的做法一致）。
+# Mounting tmpfs and bind mounts needs SYS_ADMIN; the default AppArmor profile
+# denies mount, so AppArmor is disabled as well (same as the Frigate app).
+apparmor: false
+privileged:
+  - SYS_ADMIN
 
 map:
   # go2rtc 的配置固定读 /config/go2rtc.yaml，这里的 config:rw 把 Home Assistant

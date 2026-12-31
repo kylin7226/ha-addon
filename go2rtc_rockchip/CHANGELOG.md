@@ -3,6 +3,20 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 1.11.0-rockchip.1
+
+- 改为基于上游 `alexxit/go2rtc:1.11.0-rockchip` 的派生镜像（`ghcr.io/kylin7226/ha-addon-go2rtc-rockchip`），由 CI 构建并推送到 ghcr.io。
+- 新增启动包装脚本：把 Supervisor 挂入的 `/device-tree` bind 到 `/sys/firmware/devicetree/base`，修复容器内 `/proc/device-tree/compatible` 断链导致的 `hevc_rkmpp` 初始化失败（`Failed to init MPP context: -1`）。
+- `config.yaml` 增加 `devicetree: true`、`apparmor: false`、`privileged: [SYS_ADMIN]`（与 Frigate 应用一致），`full_access: true` 保持不变；仍需关闭保护模式。
+- 已在 Rock 5B / HAOS-CN 上验证 `h264_rkmpp`、`hevc_rkmpp`、`mjpeg_rkmpp` 探测全部为 `OK`。
+
+### English
+
+- Switched to a derived image based on upstream `alexxit/go2rtc:1.11.0-rockchip` (`ghcr.io/kylin7226/ha-addon-go2rtc-rockchip`), built and pushed by CI.
+- Added a startup wrapper that bind-mounts Supervisor's `/device-tree` onto `/sys/firmware/devicetree/base`, fixing `hevc_rkmpp` init failure (`Failed to init MPP context: -1`) caused by the dangling `/proc/device-tree/compatible` inside the container.
+- `config.yaml` adds `devicetree: true`, `apparmor: false` and `privileged: [SYS_ADMIN]` (same as the Frigate app); `full_access: true` is unchanged. Protection mode must still be off.
+- Verified on Rock 5B / HAOS-CN that `h264_rkmpp`, `hevc_rkmpp` and `mjpeg_rkmpp` all probe as `OK`.
+
 ## 1.11.0-rockchip
 
 - 升级到上游 `alexxit/go2rtc:1.11.0-rockchip`（从 1.10.0 升级）。

@@ -18,7 +18,7 @@
 | 应用 | 说明 | 版本 | 上游 | 架构 |
 | --- | --- | --- | --- | --- |
 | [Frigate (RK3588)](frigate_rk3588/) | 面向 RK3588 的 Frigate，用 RKNPU 做检测、RKMPP 做硬解。 | `0.18.4-rk` | [blakeblackshear/frigate](https://github.com/blakeblackshear/frigate) | `aarch64` |
-| [go2rtc (RK3588)](go2rtc_rockchip/) | 面向 RK3588 的 go2rtc，开启 RKMPP 硬件转码。 | `1.11.0-rockchip` | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | `aarch64` |
+| [go2rtc (RK3588)](go2rtc_rockchip/) | 面向 RK3588 的 go2rtc，开启 RKMPP 硬件转码。 | `1.11.0-rockchip.1` | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | `aarch64` |
 | [Redroid Android (RK3588)](redroid/) | 在 Rock 5B 上运行 Android（LineageOS 24 / Android 17）。 | `lineage-24` | [CNflysky/redroid-rk3588](https://github.com/CNflysky/redroid-rk3588) | `aarch64` |
 
 > Frigate (RK3588)、go2rtc (RK3588) 和 Redroid 需要 `full_access`，安装后必须在应用页面**关闭保护模式**才能启动。

@@ -9,7 +9,10 @@ name: Upstream sync
 #                       本仓库版本是 <上游 rockchip tag>.<fork 修订号>，例如
 #                       0.18.4-rk.10。只有上游基础 tag 变化时才更新，且同时改
 #                       Dockerfile 的 FROM 与 config.yaml。
-#   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc 的 *-rockchip tag，本地版本即该 tag。
+#   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc 的 *-rockchip tag；
+#                       本仓库版本是 <上游 rockchip tag>.<fork 修订号>，例如
+#                       1.11.0-rockchip.1。只有上游基础 tag 变化时才更新，且同时改
+#                       Dockerfile 的 FROM 与 config.yaml。
 #   redroid          -> Docker Hub cnflysky/redroid-rk3588 的 lineage-N tag（写在
 #                       Dockerfile 的 REDROID_TAG），变化时递增 config.yaml 版本。
 #
@@ -98,19 +101,25 @@ jobs:
             fi
           fi
 
-          # ---- go2rtc_rockchip: ghcr tags，直接匹配 *-rockchip ----
+          # ---- go2rtc_rockchip: ghcr tags，fork 修订号由本地维护 ----
           cur=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' go2rtc_rockchip/config.yaml | head -n1)
+          cur_base="$cur"
+          case "$cur" in
+            *-rockchip.[0-9]*) cur_base="${cur%.*}" ;;
+          esac
           jwt=$(ghcr_token alexxit/go2rtc)
           up=$(curl -s -H "Authorization: Bearer $jwt" "https://ghcr.io/v2/alexxit/go2rtc/tags/list" \
                 | tr ',' '\n' | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+-rockchip"' | tr -d '"' \
                 | sort -V | tail -n1 || true)
-          echo "go2rtc: current=$cur upstream=$up"
-          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
-            sed -i "s/^version:.*/version: \"${up}\"/" go2rtc_rockchip/config.yaml
-            prepend_changelog go2rtc_rockchip/CHANGELOG.md "$up" \
+          echo "go2rtc: current=$cur base=$cur_base upstream=$up"
+          if [ -n "$up" ] && [ "$cur_base" != "$up" ]; then
+            new_ver="${up}.1"
+            sed -i "s/^version:.*/version: \"${new_ver}\"/" go2rtc_rockchip/config.yaml
+            sed -i -E "s|^FROM alexxit/go2rtc:.*|FROM alexxit/go2rtc:${up}|" go2rtc_rockchip/Dockerfile
+            prepend_changelog go2rtc_rockchip/CHANGELOG.md "$new_ver" \
               "- 自动跟进上游镜像 \`alexxit/go2rtc:${up}\`。" \
               "- Auto-synced upstream image \`alexxit/go2rtc:${up}\`."
-            echo "go2rtc updated -> $up"
+            echo "go2rtc updated -> $new_ver"
             changed=1
           fi
 
