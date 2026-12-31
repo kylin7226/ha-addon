@@ -22,7 +22,29 @@ Android 本身的配置在系统设置里。
 - `CONFIG_DMABUF_HEAPS=y`、`CONFIG_DMABUF_HEAPS_SYSTEM=y`、`CONFIG_DMABUF_HEAPS_CMA=y`
 - Rockchip Mali CSF kbase 驱动（`CONFIG_MALI_VALHALL=y` 或 `CONFIG_MALI_BIFROST=y`）、
   `/dev/mali0`、`/lib/firmware/mali_csffw.bin`
-- 主线 Panthor 不被该镜像支持，且镜像没有软件渲染回退
+- 内核需为 HAOS-CN `rock5b-dev-19` 的 `19.1.dev530226738210001` 或更新版本（含
+  `valhall_kbase` 供电域修复与内嵌 CSF 固件，提交 `4dd90d1`、`874faa7`）；旧内核在
+  `gpu_mode: host` 下打开 `/dev/mali0` 会触发 SError panic
+- 主线 Panthor 不被该镜像支持；镜像没有软件渲染回退
+
+### GPU 模式
+
+`gpu_mode` 默认 `host`，使用 Mali-G610 硬件渲染（已在 Rock 5B + 上述内核实机验证可启动到
+桌面）。`guest` 会以软件渲染启动且不暴露 `/dev/mali0`，仅用于排查或无 Mali kbase 的环境；
+LineageOS 24 的 `surfaceflinger` 依赖 Vulkan/EGL，`guest` 下无法达到 `sys.boot_completed`。
+
+### 兼容性修补
+
+加载项容器无法获得 `CAP_BLOCK_SUSPEND`、`CAP_WAKE_ALARM`，HAOS 内核也没有
+`CONFIG_FTRACE`。镜像在构建期修补三个 Android 17 库并校验原始/修补后的 sha256：
+
+- `libalarm_jni.so`：alarm timerfd 改用 `CLOCK_REALTIME`/`CLOCK_BOOTTIME`，避免
+  `AlarmManagerService` 回退到 handler 后因空 operation 导致 `system_server` 崩溃循环
+- `libinputflinger.so`：跳过 `CAP_BLOCK_SUSPEND` 检查，避免 `EventHub` 构造时 abort
+- `libmeminfo.so`：`gpuMem` BPF map 缺失时正常返回而非 abort
+
+启动脚本还会把容器 PID 命名空间的 `kernel.pid_max` 降到 65535，避免 32 位 Android 进程
+遇到 PID > 65535 时中止并递归拉起 `crash_dump32` 导致 fork 炸弹。
 
 ### 保护模式
 
@@ -64,7 +86,33 @@ arguments. Android's own settings live in the Android system.
 - `CONFIG_DMABUF_HEAPS=y`, `CONFIG_DMABUF_HEAPS_SYSTEM=y`, `CONFIG_DMABUF_HEAPS_CMA=y`
 - Rockchip Mali CSF kbase driver (`CONFIG_MALI_VALHALL=y` or `CONFIG_MALI_BIFROST=y`),
   `/dev/mali0`, `/lib/firmware/mali_csffw.bin`
+- Kernel must be HAOS-CN `rock5b-dev-19` `19.1.dev530226738210001` or newer (contains the
+  `valhall_kbase` power-domain fix and embedded CSF firmware, commits `4dd90d1`, `874faa7`);
+  older kernels trigger an SError panic when `gpu_mode: host` opens `/dev/mali0`
 - Mainline Panthor is not supported by this image and there is no software-rendering fallback
+
+### GPU mode
+
+`gpu_mode` defaults to `host`, using Mali-G610 hardware rendering (verified on Rock 5B with
+the kernel above to boot to the launcher). `guest` starts with software rendering and hides
+`/dev/mali0`; it is only for debugging or systems without Mali kbase. LineageOS 24's
+`surfaceflinger` requires Vulkan/EGL and cannot reach `sys.boot_completed` in `guest` mode.
+
+### Compatibility patches
+
+The add-on container cannot receive `CAP_BLOCK_SUSPEND` or `CAP_WAKE_ALARM`, and the HAOS
+kernel has no `CONFIG_FTRACE`. The image patches three Android 17 libraries at build time and
+verifies both the original and patched sha256:
+
+- `libalarm_jni.so`: use `CLOCK_REALTIME`/`CLOCK_BOOTTIME` for alarm timerfds so
+  `AlarmManagerService` does not fall back to a handler and crash `system_server` in a loop on
+  null operations
+- `libinputflinger.so`: skip the `CAP_BLOCK_SUSPEND` check that aborts `EventHub` construction
+- `libmeminfo.so`: return normally instead of aborting when the `gpuMem` BPF map is missing
+
+The startup script also lowers `kernel.pid_max` to 65535 in the container's PID namespace, so
+32-bit Android processes never abort on PIDs > 65535 and recursively respawn `crash_dump32`
+into a fork bomb.
 
 ### Protection mode
 

@@ -3,6 +3,26 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.11
+
+- `gpu_mode` 默认改回 `host`：HAOS-CN 已修复 `valhall_kbase` 供电域时序并内嵌 CSF 固件（提交 `4dd90d1`、`874faa7`），Rock 5B 实机在 19.1 内核下可用 Mali-G610 硬件渲染启动到桌面；`guest` 保留为无 Mali kbase 时的回退（LineageOS 24 在 `guest` 下无法完成启动）。
+- 启动时将容器 PID 命名空间的 `kernel.pid_max` 降到 65535：宿主机 systemd 会把 `pid_max` 提高到 4194304，32 位 bionic 进程（`crash_dump32`、`webview_zygote` 等）遇到 PID > 65535 会中止并递归拉起 `crash_dump32`，形成 fork 炸弹直至 `system_server` OOM。
+- 构建期修补三个 Android 17 库，并校验原始/修补后的 sha256（上游镜像变化时构建直接失败）：
+  - `libalarm_jni.so`：alarm timerfd 改用 `CLOCK_REALTIME`/`CLOCK_BOOTTIME`，避免无 `CAP_WAKE_ALARM` 时 `AlarmManagerService` 回退到 handler 并在空 operation 上 NPE，导致 `system_server` 崩溃循环；
+  - `libinputflinger.so`：跳过 `CAP_BLOCK_SUSPEND` 检查，避免 `EventHub` 构造时 abort；
+  - `libmeminfo.so`：`gpuMem` BPF map 缺失时走正常返回而非 abort（HAOS 内核没有 `CONFIG_FTRACE`）。
+- 实机验证（Rock 5B，HAOS-CN `19.1.dev530226738210001`，内核 `6.18.68-haos`）：`pid_max=65535`，`system_server` 不再崩溃循环，`sys.boot_completed=1`，SurfaceFlinger 使用 Mali GPU 渲染并显示桌面，ADB 5555 可连接。
+
+### English
+
+- Default `gpu_mode` back to `host`: HAOS-CN fixed the `valhall_kbase` power-domain sequence and embeds CSF firmware (commits `4dd90d1`, `874faa7`), so Rock 5B boots to the launcher with Mali-G610 hardware rendering on the 19.1 kernel; `guest` remains a fallback for systems without Mali kbase (LineageOS 24 cannot finish booting in `guest`).
+- Lower `kernel.pid_max` to 65535 in the container's PID namespace at startup: systemd raises host `pid_max` to 4194304, and 32-bit bionic processes (`crash_dump32`, `webview_zygote`, ...) abort on PIDs > 65535 and recursively respawn `crash_dump32`, causing a fork bomb until `system_server` OOMs.
+- Patch three Android 17 libraries at build time and verify original/patched sha256 (the build fails loudly if the upstream image changes):
+  - `libalarm_jni.so`: use `CLOCK_REALTIME`/`CLOCK_BOOTTIME` for alarm timerfds so `AlarmManagerService` does not fall back to a handler without `CAP_WAKE_ALARM` and NPE on null operations, crashing `system_server` in a loop;
+  - `libinputflinger.so`: skip the `CAP_BLOCK_SUSPEND` check that aborts `EventHub` construction;
+  - `libmeminfo.so`: return normally instead of aborting when the `gpuMem` BPF map is missing (the HAOS kernel lacks `CONFIG_FTRACE`).
+- Verified on Rock 5B (HAOS-CN `19.1.dev530226738210001`, kernel `6.18.68-haos`): `pid_max=65535`, no `system_server` crash loop, `sys.boot_completed=1`, SurfaceFlinger renders the launcher on the Mali GPU, and ADB on 5555 connects.
+
 ## 1.0.10
 
 - 新增 `gpu_mode` 选项，默认 `guest`（软件渲染，并下发 `androidboot.redroid_gpu_mode=guest`、不向容器复制 `/dev/mali0`）。

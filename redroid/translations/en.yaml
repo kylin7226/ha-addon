@@ -49,7 +49,7 @@ configuration:
     description: Use the GLES rendering backend (lineage-24 only).
   gpu_mode:
     name: GPU mode
-    description: guest = software rendering (required on HAOS-CN mainline kernel); host = Rockchip Mali kbase GPU acceleration.
+    description: host = Rockchip Mali kbase GPU acceleration (default; requires HAOS-CN 19.1.dev530226738210001 or newer); guest = software rendering for systems without Mali kbase (LineageOS 24 cannot finish booting in guest mode).
   characteristics:
     name: Device characteristics
     description: ro.build.characteristics, e.g. tablet (no SIM/IMEI), default (phone), tv.

@@ -57,7 +57,7 @@ opt_str() {
     esac
 }
 
-GPU_MODE=$(opt_str gpu_mode guest)
+GPU_MODE=$(opt_str gpu_mode host)
 
 setup_dev() {
     # Supervisor bind-mounts the host /dev read-only. Replace it with a
@@ -140,6 +140,18 @@ fi
 mount -o remount,rw /sys 2>/dev/null
 mount -o remount,rw /sys/fs/cgroup 2>/dev/null
 mount -o remount,rw /proc/sys 2>/dev/null
+
+# Android's 32-bit bionic only supports pids <= 65535 (pthread_mutex_t stores
+# 16-bit TIDs). systemd raises the host kernel.pid_max to 4194304, Docker's
+# private PID namespace inherits it, and 32-bit processes (crash_dump32,
+# webview_zygote, ...) then abort and respawn crash_dump32 until pids.max/OOM.
+# pid_max is per PID namespace, so lowering it here keeps new pids in range
+# without touching the host.
+if echo 65535 > /proc/sys/kernel/pid_max 2>/dev/null; then
+    log "pid_max=$(cat /proc/sys/kernel/pid_max)"
+else
+    log "WARN: failed to lower /proc/sys/kernel/pid_max; 32-bit Android processes may crash"
+fi
 
 # Android init sets up /sys/fs/cgroup/system/uid_* and enables controllers on
 # the cgroup v2 root. Under Docker's private cgroup namespace that root is

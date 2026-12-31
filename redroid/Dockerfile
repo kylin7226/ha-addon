@@ -24,6 +24,20 @@ FROM docker.io/library/debian:12 AS initpatch
 COPY --from=base /system/bin/init /tmp/init
 RUN sed -i 's|/proc/sysrq-trigger|/proc/sysrq-blocked|g' /tmp/init
 
+# Supervisor 的加载项能力白名单无法授予 BLOCK_SUSPEND、WAKE_ALARM，且 HAOS 内核没有
+# FTRACE 导致 gpuMem BPF map 不存在。这里在构建期修补 Android 17 的三个库，去掉对应的
+# 致命检查；每个文件都校验原始与修补后的 sha256，上游镜像变化时构建会直接失败。
+# The Supervisor capability whitelist cannot grant BLOCK_SUSPEND or WAKE_ALARM, and
+# the HAOS kernel lacks CONFIG_FTRACE so the gpuMem BPF map never exists. Patch three
+# Android 17 libraries at build time to drop those fatal checks; source and patched
+# sha256 are verified so a changed upstream image fails the build loudly.
+FROM docker.io/library/python:3.12-slim AS binpatch
+COPY --from=base /system/lib64/libinputflinger.so /libs/libinputflinger.so
+COPY --from=base /system/lib64/libmeminfo.so /libs/libmeminfo.so
+COPY --from=base /system/lib64/libalarm_jni.so /libs/libalarm_jni.so
+COPY patch-binaries.py /patch-binaries.py
+RUN python3 /patch-binaries.py /libs
+
 FROM base
 COPY --from=base /system/bin/bootstrap/linker64 /apex/com.android.runtime/bin/linker64
 COPY --from=base /system/lib64/bootstrap/libc.so /apex/com.android.runtime/lib64/bionic/libc.so
@@ -31,6 +45,9 @@ COPY --from=base /system/lib64/bootstrap/libm.so /apex/com.android.runtime/lib64
 COPY --from=base /system/lib64/bootstrap/libdl.so /apex/com.android.runtime/lib64/bionic/libdl.so
 COPY --from=base /system/lib64/bootstrap/libdl_android.so /apex/com.android.runtime/lib64/bionic/libdl_android.so
 COPY --from=initpatch /tmp/init /system/bin/init
+COPY --from=binpatch /libs/libinputflinger.so /system/lib64/libinputflinger.so
+COPY --from=binpatch /libs/libmeminfo.so /system/lib64/libmeminfo.so
+COPY --from=binpatch /libs/libalarm_jni.so /system/lib64/libalarm_jni.so
 COPY run.sh /redroid-run.sh
 ENTRYPOINT ["/system/bin/sh", "/redroid-run.sh"]
 
