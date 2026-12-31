@@ -11,7 +11,16 @@ Mali-G610 GPU hardware acceleration.
 
 The image relies on RK3588 vendor kernel features with no software-rendering fallback. The HAOS-CN
 kernel needs: binder IPC + binderfs, PSI, DMA-BUF heaps (system, system-uncached and CMA), and the
-Rockchip Mali CSF kbase driver (`/dev/mali0` + `mali_csffw.bin`). Mainline Panthor is not supported.
+Rockchip Mali CSF kbase driver (`/dev/mali0`; HAOS-CN embeds the CSF firmware in `valhall_kbase`).
+Mainline Panthor is not supported.
+
+`gpu_mode` defaults to `host` and requires HAOS-CN `19.1.dev530226738210001` or newer (fixes the
+`valhall_kbase` power-domain sequence and embeds CSF firmware). `guest` is only a software-rendering
+fallback for systems without Mali kbase; LineageOS 24 cannot finish booting in `guest` mode.
+
+The image patches `libalarm_jni.so`, `libinputflinger.so` and `libmeminfo.so` at build time for the
+capabilities and BPF map unavailable to Supervisor add-ons, and `run.sh` lowers the container PID
+namespace `pid_max` to 65535 for 32-bit Android processes.
 
 ## Install
 

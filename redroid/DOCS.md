@@ -21,7 +21,8 @@ Android 本身的配置在系统设置里。
 - `CONFIG_PSI=y`
 - `CONFIG_DMABUF_HEAPS=y`、`CONFIG_DMABUF_HEAPS_SYSTEM=y`、`CONFIG_DMABUF_HEAPS_CMA=y`
 - Rockchip Mali CSF kbase 驱动（`CONFIG_MALI_VALHALL=y` 或 `CONFIG_MALI_BIFROST=y`）、
-  `/dev/mali0`、`/lib/firmware/mali_csffw.bin`
+  `/dev/mali0`（HAOS-CN 的 `valhall_kbase` 已内嵌 CSF 固件，无需单独的
+  `/lib/firmware/mali_csffw.bin`）
 - 内核需为 HAOS-CN `rock5b-dev-19` 的 `19.1.dev530226738210001` 或更新版本（含
   `valhall_kbase` 供电域修复与内嵌 CSF 固件，提交 `4dd90d1`、`874faa7`）；旧内核在
   `gpu_mode: host` 下打开 `/dev/mali0` 会触发 SError panic
@@ -85,7 +86,8 @@ arguments. Android's own settings live in the Android system.
 - `CONFIG_PSI=y`
 - `CONFIG_DMABUF_HEAPS=y`, `CONFIG_DMABUF_HEAPS_SYSTEM=y`, `CONFIG_DMABUF_HEAPS_CMA=y`
 - Rockchip Mali CSF kbase driver (`CONFIG_MALI_VALHALL=y` or `CONFIG_MALI_BIFROST=y`),
-  `/dev/mali0`, `/lib/firmware/mali_csffw.bin`
+  `/dev/mali0` (HAOS-CN embeds the CSF firmware in `valhall_kbase`, so no separate
+  `/lib/firmware/mali_csffw.bin` is required)
 - Kernel must be HAOS-CN `rock5b-dev-19` `19.1.dev530226738210001` or newer (contains the
   `valhall_kbase` power-domain fix and embedded CSF firmware, commits `4dd90d1`, `874faa7`);
   older kernels trigger an SError panic when `gpu_mode: host` opens `/dev/mali0`

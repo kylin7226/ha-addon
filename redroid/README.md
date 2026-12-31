@@ -22,8 +22,8 @@ CONFIG_ANDROID_BINDERFS=y
 `CONFIG_ANDROID_BINDER_DEVICES` 使用默认值即可，binder 设备由 Android init 在
 `/dev/binderfs` 中动态创建。
 
-当前 HAOS-CN `rock5b` 的 `kernel.config`（`buildroot-external/board/radxa/rock5b/kernel.config`）
-缺少这两项，需要补上。启动后可用以下命令确认：
+HAOS-CN `rock5b-dev-19` 当前 `kernel.config` 已包含这两项；若自行维护内核请确认
+`/proc/filesystems` 中有 `binder`。启动后可用以下命令确认：
 
 ```sh
 grep binder /proc/filesystems
@@ -64,22 +64,21 @@ CONFIG_MALI_BIFROST=y
 以及：
 
 - 设备节点 `/dev/mali0`（设备树中 GPU 节点必须启用）
-- 主机根文件系统中的固件 `/lib/firmware/mali_csffw.bin`，
-  或内核配置 `CONFIG_MALI_CSF_INCLUDE_FW=y`
+- CSF 固件：HAOS-CN 的 `valhall_kbase` 已内嵌固件（提交 `874faa7`），无需单独的
+  `/lib/firmware/mali_csffw.bin`；其他内核需要提供该固件文件或启用
+  `CONFIG_MALI_CSF_INCLUDE_FW=y`
 
 **主线 Panthor 驱动（`CONFIG_DRM_PANTHOR`，`/dev/dri/renderD128`）不被该镜像使用。**
-HAOS-CN 当前使用的是主线 Panthor + 无 libmali blob，因此需要在 HAOS-CN 中改成
-厂商 Mali CSF kbase 驱动并准备匹配的 `mali_csffw.bin`，否则加载项会直接报错退出。
+HAOS-CN 已改用厂商 Mali CSF kbase 驱动（`CONFIG_MALI_VALHALL=m`）。
 
-> 实机结论：HAOS-CN 的 `valhall_kbase` 在主线内核上供电域时序不匹配，Android
-> `surfaceflinger` 打开 `/dev/mali0` 会触发 `Asynchronous SError Interrupt`
-> 内核 panic（`kbase_reg_write32` / `kbase_pm_init_hw`），导致整机硬复位。
-> 因此默认使用 `gpu_mode: guest`（软件渲染，不向容器暴露 `/dev/mali0`）；
-> 只有在使用厂商 BSP 内核且 Mali kbase 正常的环境才能设为 `host`。
-> 该镜像（LineageOS 24 / Android 17）的 `surfaceflinger` 依赖 Vulkan/EGL
-> RenderEngine，在无 GPU 的 guest 模式下会报 `Could not initialize Vulkan RenderEngine!`
-> 或 `no suitable EGLConfig found` 并循环重启；host 不再 panic、ADB 可连接，
-> 但 Android 无法完成 `sys.boot_completed`，完整图形界面需厂商 Mali kbase 支持。
+> 实机状态：HAOS-CN 已修复 `valhall_kbase` 的供电域时序（提交 `4dd90d1`）并内嵌 CSF
+> 固件（提交 `874faa7`），Rock 5B 在 `19.1.dev530226738210001` 及更新镜像下默认
+> `gpu_mode: host` 可用 Mali-G610 硬件渲染正常启动到桌面（已验证 `sys.boot_completed=1`、
+> ADB 可连接、Settings 可打开）。
+> `gpu_mode: guest` 仅用于排查或无 Mali kbase 的环境（软件渲染，不暴露 `/dev/mali0`）；
+> 该镜像（LineageOS 24 / Android 17）的 `surfaceflinger` 依赖 Vulkan/EGL RenderEngine，
+> 在 guest 模式下会报 `Could not initialize Vulkan RenderEngine!` 或
+> `no suitable EGLConfig found` 并循环重启，无法达到 `sys.boot_completed`。
 
 ### 5. 其他建议
 
@@ -97,7 +96,6 @@ grep binder /proc/filesystems
 ls -l /proc/pressure/memory
 ls -l /dev/mali0
 ls -l /dev/dma_heap/
-ls -l /lib/firmware/mali_csffw.bin
 ```
 
 ## 安装
@@ -151,7 +149,7 @@ ls -l /lib/firmware/mali_csffw.bin
 | `power` | `true` | `androidboot.redroid_power` | 充电状态（仅 lineage-24） |
 | `battery_level` | `100` | `androidboot.redroid_battery_level` | 电池电量（仅 lineage-24） |
 | `gles` | `false` | `androidboot.redroid_gles` | 使用 GLES 渲染后端（仅 lineage-24） |
-| `gpu_mode` | `guest` | `androidboot.redroid_gpu_mode` | `guest` 软件渲染（HAOS-CN 主线内核必须），`host` 使用厂商 Mali kbase 硬件加速 |
+| `gpu_mode` | `host` | `androidboot.redroid_gpu_mode` | `host` 使用 Mali kbase 硬件加速（默认，需 HAOS-CN 已修复内核）；`guest` 软件渲染，仅用于无 Mali kbase 的环境，无法完成启动 |
 | `characteristics` | `tablet` | `ro.build.characteristics` | 设备形态：`tablet`（平板，无 SIM/IMEI）、`default`（手机）、`tv` |
 | `product_model` | `Pixel 7` | `ro.product.model` | 设备型号，App 读取识别为具体手机 |
 | `product_manufacturer` | `Google` | `ro.product.manufacturer` | 设备制造商 |
@@ -252,6 +250,9 @@ Supervisor 启动加载项时会把宿主机 `/dev` 以**只读** bind mount 挂
 `/system/bin/sh /redroid-run.sh`，并预填 `/apex/com.android.runtime`（Android init
 挂载真实 apex 前 `/system/bin/sh` 与 toybox 才能执行），启动脚本会：
 
+0. 构建期修补三个 Android 17 库（`libalarm_jni.so`、`libinputflinger.so`、`libmeminfo.so`），
+   绕过加载项无法获得的 `CAP_BLOCK_SUSPEND`/`CAP_WAKE_ALARM` 与缺失的 gpuMem BPF map；
+   启动时把容器 PID 命名空间的 `kernel.pid_max` 降到 65535，避免 32 位进程崩溃循环；
 1. 检查 binderfs、PSI 等内核前提；
 2. 将宿主机 `/dev` 只读挂到一个临时目录，在容器内挂载私有 tmpfs 到 `/dev`，
    再把宿主机设备节点（`/dev/mali0`、`/dev/dri`、`/dev/dma_heap`、`/dev/input` 等）
