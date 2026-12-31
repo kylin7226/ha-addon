@@ -3,14 +3,6 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
-## 0.18.4-rk
-
-- 自动跟进上游更新到 0.18.4-rk。
-
-### English
-
-- Auto-synced upstream to 0.18.4-rk.
-
 ## 0.18.4-rk.10
 
 - 修正 `0.18.4-rk.9` 的端口映射方向：Supervisor 的 `ports` 键是容器端口、值是宿主端口，因此改为 `8555/tcp: 8556`、`8555/udp: 8556`（容器 8555 → 宿主 8556），避开 go2rtc 占用的宿主 8555。

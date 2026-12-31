@@ -1,12 +1,17 @@
 name: Upstream sync
 
-# 每天 04:00 检查上游镜像/发布，若有更新则同步 config.yaml 版本与 CHANGELOG 并推送。
-# Checks upstream images/releases daily at 04:00 (UTC); bumps version + CHANGELOG and pushes.
+# 每天 04:00 检查上游镜像/发布，若有更新则同步版本、基础镜像与 CHANGELOG 并推送。
+# Checks upstream images/releases daily at 04:00 (UTC); bumps versions, base image
+# tags and CHANGELOG entries and pushes.
 #
-# 上游：
-#   frigate_rk3588   -> GitHub release blakeblackshear/frigate（追加 -rk 后缀）
-#   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc（追加 -rockchip 后缀）
-#   redroid          -> Docker Hub cnflysky/redroid-rk3588（Dockerfile 的 REDROID_TAG）
+# 上游与本地版本规则 / Upstreams and local versioning rules:
+#   frigate_rk3588   -> GitHub release blakeblackshear/frigate（镜像 tag 追加 -rk）；
+#                       本仓库版本是 <上游 rockchip tag>.<fork 修订号>，例如
+#                       0.18.4-rk.10。只有上游基础 tag 变化时才更新，且同时改
+#                       Dockerfile 的 FROM 与 config.yaml。
+#   go2rtc_rockchip  -> ghcr.io alexxit/go2rtc 的 *-rockchip tag，本地版本即该 tag。
+#   redroid          -> Docker Hub cnflysky/redroid-rk3588 的 lineage-N tag（写在
+#                       Dockerfile 的 REDROID_TAG），变化时递增 config.yaml 版本。
 #
 # 时区：GitHub cron 用 UTC，北京凌晨 4 点（UTC+8）= 20:00 UTC。
 on:
@@ -32,21 +37,25 @@ jobs:
           set -euo pipefail
           changed=0
 
-          # 在 CHANGELOG 顶部（首个 "## " 之前）插入新版本条目
+          # 在 CHANGELOG 顶部（首个 "## " 之前）插入新版本条目；已存在同版本标题则跳过。
+          # Prepend a version entry; skip when the heading already exists.
           prepend_changelog() {
-            local file="$1" ver="$2"
+            local file="$1" ver="$2" zh="$3" en="$4"
+            if grep -qE "^## ${ver}$" "$file"; then
+              return 0
+            fi
             local tmp
             tmp=$(mktemp)
-            awk -v ver="$ver" '
+            awk -v ver="$ver" -v zh="$zh" -v en="$en" '
               BEGIN { inserted=0 }
               /^## / && !inserted {
                 print "## " ver
                 print ""
-                print "- 自动跟进上游更新到 " ver "。"
+                print zh
                 print ""
                 print "### English"
                 print ""
-                print "- Auto-synced upstream to " ver "."
+                print en
                 print ""
                 inserted=1
               }
@@ -55,43 +64,71 @@ jobs:
             mv "$tmp" "$file"
           }
 
-          # ---- frigate_rk3588: GitHub release + -rk ----
+          ghcr_token() {
+            curl -s "https://ghcr.io/token?scope=repository:$1:pull&service=ghcr.io" \
+              | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'
+          }
+
+          # ---- frigate_rk3588: GitHub release + -rk，fork 修订号由本地维护 ----
           cur=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' frigate_rk3588/config.yaml | head -n1)
-          up=$(gh api repos/blakeblackshear/frigate/releases/latest --jq .tag_name 2>/dev/null | sed 's/^v//')
-          up="${up}-rk"
-          echo "frigate: current=$cur upstream=$up"
-          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
-            sed -i "s/^version:.*/version: \"$up\"/" frigate_rk3588/config.yaml
-            prepend_changelog frigate_rk3588/CHANGELOG.md "$up"
-            echo "frigate updated -> $up"
-            changed=1
+          cur_base="$cur"
+          case "$cur" in
+            *-rk.[0-9]*) cur_base="${cur%.*}" ;;
+          esac
+          up_release=$(gh api repos/blakeblackshear/frigate/releases/latest --jq .tag_name 2>/dev/null | sed 's/^v//' || true)
+          up_base="${up_release}-rk"
+          echo "frigate: current=$cur base=$cur_base upstream=$up_base"
+          if [ -n "$up_release" ] && [ "$cur_base" != "$up_base" ]; then
+            # 确认上游 Rockchip 镜像 tag 真实存在后再更新，避免把 FROM 指向不存在的 tag。
+            jwt=$(ghcr_token blakeblackshear/frigate)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $jwt" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json' \
+              "https://ghcr.io/v2/blakeblackshear/frigate/manifests/${up_base}" || true)
+            if [ "$code" != "200" ]; then
+              echo "::warning::blakeblackshear/frigate:${up_base} not found on ghcr (HTTP ${code}); skip"
+            else
+              new_ver="${up_base}.1"
+              sed -i "s/^version:.*/version: \"${new_ver}\"/" frigate_rk3588/config.yaml
+              sed -i -E "s|^FROM ghcr.io/blakeblackshear/frigate:.*|FROM ghcr.io/blakeblackshear/frigate:${up_base}|" frigate_rk3588/Dockerfile
+              prepend_changelog frigate_rk3588/CHANGELOG.md "$new_ver" \
+                "- 自动跟进上游更新：基础镜像升级到 \`ghcr.io/blakeblackshear/frigate:${up_base}\`。" \
+                "- Auto-synced upstream: base image upgraded to \`ghcr.io/blakeblackshear/frigate:${up_base}\`."
+              echo "frigate updated -> $new_ver"
+              changed=1
+            fi
           fi
 
-          # ---- go2rtc_rockchip: ghcr tags + -rockchip ----
+          # ---- go2rtc_rockchip: ghcr tags，直接匹配 *-rockchip ----
           cur=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' go2rtc_rockchip/config.yaml | head -n1)
-          jwt=$(curl -s "https://ghcr.io/token?scope=repository:alexxit/go2rtc:pull&service=ghcr.io" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          jwt=$(ghcr_token alexxit/go2rtc)
           up=$(curl -s -H "Authorization: Bearer $jwt" "https://ghcr.io/v2/alexxit/go2rtc/tags/list" \
-                | tr ',' '\n' | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' | tr -d '"' \
-                | sort -V | tail -n1)
-          up="${up}-rockchip"
+                | tr ',' '\n' | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+-rockchip"' | tr -d '"' \
+                | sort -V | tail -n1 || true)
           echo "go2rtc: current=$cur upstream=$up"
           if [ -n "$up" ] && [ "$cur" != "$up" ]; then
-            sed -i "s/^version:.*/version: \"$up\"/" go2rtc_rockchip/config.yaml
-            prepend_changelog go2rtc_rockchip/CHANGELOG.md "$up"
+            sed -i "s/^version:.*/version: \"${up}\"/" go2rtc_rockchip/config.yaml
+            prepend_changelog go2rtc_rockchip/CHANGELOG.md "$up" \
+              "- 自动跟进上游镜像 \`alexxit/go2rtc:${up}\`。" \
+              "- Auto-synced upstream image \`alexxit/go2rtc:${up}\`."
             echo "go2rtc updated -> $up"
             changed=1
           fi
 
-          # ---- redroid: Docker Hub tags（Dockerfile 的 REDROID_TAG）----
-          cur=$(sed -n -E 's/^ARG REDROID_TAG=([[:alnum:]._-]+).*/\1/p' redroid/Dockerfile | head -n1)
-          up=$(curl -s "https://hub.docker.com/v2/repositories/cnflysky/redroid-rk3588/tags?page_size=100" \
-                | tr ',' '\n' | grep -oE '"name":"[^"]+"' | sed 's/"name":"//;s/"//' \
-                | grep -E '^lineage' | head -n1)
-          echo "redroid: current=$cur upstream=$up"
-          if [ -n "$up" ] && [ "$cur" != "$up" ]; then
-            sed -i -E "s/^ARG REDROID_TAG=.*/ARG REDROID_TAG=$up/" redroid/Dockerfile
-            prepend_changelog redroid/CHANGELOG.md "$up"
-            echo "redroid updated -> $up"
+          # ---- redroid: Docker Hub tags（Dockerfile 的 REDROID_TAG）+ 递增 config 版本 ----
+          cur_tag=$(sed -n -E 's/^ARG REDROID_TAG=([[:alnum:]._-]+).*/\1/p' redroid/Dockerfile | head -n1)
+          cur_ver=$(sed -n -E 's/^version:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/p' redroid/config.yaml | head -n1)
+          up_tag=$(curl -s "https://hub.docker.com/v2/repositories/cnflysky/redroid-rk3588/tags?page_size=100" \
+                | tr ',' '\n' | grep -oE '"name":"lineage-[0-9]+"' | sed 's/"name":"//;s/"//' \
+                | sort -V | tail -n1 || true)
+          echo "redroid: current_tag=$cur_tag version=$cur_ver upstream_tag=$up_tag"
+          if [ -n "$up_tag" ] && [ "$cur_tag" != "$up_tag" ]; then
+            new_ver=$(awk -F. -v OFS=. '{ $NF = $NF + 1; print }' <<< "$cur_ver")
+            sed -i -E "s/^ARG REDROID_TAG=.*/ARG REDROID_TAG=${up_tag}/" redroid/Dockerfile
+            sed -i "s/^version:.*/version: \"${new_ver}\"/" redroid/config.yaml
+            prepend_changelog redroid/CHANGELOG.md "$new_ver" \
+              "- 自动跟进上游镜像 \`cnflysky/redroid-rk3588:${up_tag}\`（原 \`${cur_tag}\`）。" \
+              "- Auto-synced upstream image \`cnflysky/redroid-rk3588:${up_tag}\` (was \`${cur_tag}\`)."
+            echo "redroid updated -> tag=$up_tag version=$new_ver"
             changed=1
           fi
 
@@ -99,7 +136,7 @@ jobs:
           if [ "$changed" = "1" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add -A
+            git add frigate_rk3588 go2rtc_rockchip redroid
             git commit -m "chore: sync upstream versions"
             git push
             echo "pushed upstream sync"
