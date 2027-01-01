@@ -118,6 +118,24 @@ detectors:
 
 如果你的摄像头是 H.265，仍然用同一个预设，Frigate 会按流的编码自动选择解码器。
 
+### 内置 go2rtc
+
+本应用开放 Frigate 内置的 go2rtc（版本 1.9.14 / `b5948cf`）：
+
+| 宿主端口 | 用途 |
+| --- | --- |
+| `1984/tcp` | go2rtc Web 界面与 HTTP API |
+| `8554/tcp` | RTSP 转发 |
+| `8555/tcp`、`8555/udp` | WebRTC（candidate 由 Supervisor 端口映射自动生成） |
+
+内置 go2rtc 与 Frigate 共用容器和 RKMPP 硬解，`h264_rkmpp`、`hevc_rkmpp`、`mjpeg_rkmpp` 探测均可用，可替代独立 `go2rtc_rockchip` 应用。流配置写在 Frigate `config.yml` 的 `go2rtc: streams:` 段并重启应用；直接通过 1984 Web 界面添加的流重启后可能被 Frigate 生成的 `/dev/shm/go2rtc.yaml` 覆盖。
+
+注意：
+
+- 这些标准端口会与独立 `go2rtc_rockchip` 应用冲突，不要同时运行。
+- go2rtc API 默认无鉴权（`api.origin: '*'`），不要暴露到公网；`go2rtc_allow_arbitrary_exec` 默认关闭，非必要不要开启。
+- 验证：`curl http://<HA_IP>:1984/api/ffmpeg/hardware` 应看到 `h264_rkmpp`、`h265_rkmpp`、`mjpeg_rkmpp` 为 `OK`。
+
 ### 日志里的正常噪音
 
 下面这些每次启动都会出现，不影响功能，可以忽略：
@@ -270,6 +288,24 @@ Custom `.rknn` models must **not** go into `rknn_cache`; put them in `model_cach
 `hwaccel_args: preset-rkmpp` is the Rockchip preset and expands to the `rkmpp` decoder. It needs `/dev/mpp_service`, `/dev/dma_heap` and `/dev/rga` inside the container, which is exactly why this app uses `full_access`.
 
 H.265 cameras use the same preset; Frigate picks the decoder based on the stream's codec.
+
+### Built-in go2rtc
+
+This app exposes Frigate's built-in go2rtc (version 1.9.14 / `b5948cf`):
+
+| Host port | Purpose |
+| --- | --- |
+| `1984/tcp` | go2rtc Web UI and HTTP API |
+| `8554/tcp` | RTSP restream |
+| `8555/tcp`, `8555/udp` | WebRTC (candidate generated from the Supervisor port mapping) |
+
+The built-in go2rtc shares Frigate's container and RKMPP hardware acceleration; `h264_rkmpp`, `hevc_rkmpp` and `mjpeg_rkmpp` probes pass, so it can replace the standalone `go2rtc_rockchip` app. Put streams under `go2rtc: streams:` in Frigate's `config.yml` and restart the app; streams added directly in the 1984 Web UI may be overwritten by Frigate's generated `/dev/shm/go2rtc.yaml` on restart.
+
+Notes:
+
+- These standard ports conflict with the standalone `go2rtc_rockchip` app; do not run both.
+- The go2rtc API is unauthenticated by default (`api.origin: '*'`); do not expose it to the internet. `go2rtc_allow_arbitrary_exec` is off by default; keep it off unless required.
+- Verify with `curl http://<HA_IP>:1984/api/ffmpeg/hardware`; `h264_rkmpp`, `h265_rkmpp` and `mjpeg_rkmpp` should report `OK`.
 
 ### Benign log noise
 

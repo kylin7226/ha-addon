@@ -3,6 +3,16 @@
 版本号必须与 `config.yaml` 的 `version` 一致，并对应上游镜像的 tag。
 The version must match `version` in `config.yaml` and the upstream image tag.
 
+## 0.18.4-rk.11
+
+- 开放 Frigate 内置 go2rtc 的标准端口：`1984`（Web/API）、`8554`（RTSP 转发）、`8555/tcp` 与 `8555/udp`（WebRTC）均映射到宿主同名端口，替代独立 `go2rtc_rockchip` 应用；Frigate 自带的 go2rtc 版本为 1.9.14（`b5948cf`），RKMPP 硬解探测 `h264_rkmpp`/`hevc_rkmpp`/`mjpeg_rkmpp` 均可用。
+- 注意：这些标准端口会与独立 `go2rtc_rockchip`（`host_network` 占用 1984/8554/8555）冲突，两者不要同时运行；内置 go2rtc 的流配置应写在 Frigate `config.yml` 的 `go2rtc:` 段，直接通过 go2rtc Web UI 的修改可能不会持久化。
+
+### English
+
+- Expose Frigate's built-in go2rtc on standard host ports: `1984` (Web/API), `8554` (RTSP restream), and `8555/tcp` + `8555/udp` (WebRTC), replacing the standalone `go2rtc_rockchip` app. Frigate bundles go2rtc 1.9.14 (`b5948cf`) with working RKMPP probes for `h264_rkmpp` / `hevc_rkmpp` / `mjpeg_rkmpp`.
+- Note: these standard ports conflict with the standalone `go2rtc_rockchip` app (`host_network` uses 1984/8554/8555); do not run both. Configure streams under the `go2rtc:` section of Frigate's `config.yml`; changes made directly in the go2rtc Web UI may not persist.
+
 ## 0.18.4-rk.10
 
 - 修正 `0.18.4-rk.9` 的端口映射方向：Supervisor 的 `ports` 键是容器端口、值是宿主端口，因此改为 `8555/tcp: 8556`、`8555/udp: 8556`（容器 8555 → 宿主 8556），避开 go2rtc 占用的宿主 8555。

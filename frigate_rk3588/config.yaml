@@ -4,7 +4,7 @@ name: Frigate (RK3588)
 # Dockerfile 的 FROM 里，升级时两处要一起改。
 # The version also tags the locally built image; the upstream Rockchip tag
 # lives in the Dockerfile FROM line — bump both together.
-version: "0.18.4-rk.10"
+version: "0.18.4-rk.11"
 slug: frigate_rk3588
 description: 面向 RK3588 的 Frigate NVR，用 Rockchip NPU 做本地目标检测｜Frigate NVR for RK3588 with Rockchip NPU object detection.
 url: "https://github.com/kylin7226/ha-addon/tree/main/frigate_rk3588"
@@ -51,15 +51,18 @@ ingress: true
 ingress_port: 5000
 ingress_entry: /
 
-# 宿主端口用 8556，避开 go2rtc_rockchip（host_network）占用的 8555；
-# 两者可以在同一台 HAOS 上同时安装运行，容器内部仍监听 8555。
+# 开放 Frigate 内置 go2rtc：Web/API(1984)、RTSP(8554)、WebRTC(8555)。
+# 宿主端口与容器端口一致，供 HA、WebRTC 卡片和其他客户端直接使用。
+# 注意：开放这些标准端口后不能再与独立 go2rtc_rockchip 同时运行（会冲突）。
+# Expose Frigate's built-in go2rtc on the standard host ports: Web/API 1984,
+# RTSP 8554 and WebRTC 8555. They conflict with the standalone go2rtc_rockchip app.
 ports:
-  8555/tcp: 8556
-  8555/udp: 8556
-  8554/tcp: null
+  1984/tcp: 1984
+  8554/tcp: 8554
+  8555/tcp: 8555
+  8555/udp: 8555
   8971/tcp: null
   5000/tcp: null
-  1984/tcp: null
   1935/tcp: null
 
 host_network: false
