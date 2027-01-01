@@ -17,19 +17,16 @@ configuration:
     description: 启用镜像内置的 Magisk。
   fake_wifi:
     name: 启用虚假 WiFi
-    description: 启用虚假 WiFi，让 App 读取到固定的 WiFi 信息。
+    description: 启用虚假 WiFi，让 App 读取到按设备型号生成的 WiFi 信息。
   fake_wifi_ssid:
     name: 虚假 WiFi SSID
     description: 虚假 WiFi 名称，避免空格。
-  fake_wifi_bssid:
-    name: 虚假 WiFi BSSID
-    description: 虚假 WiFi 接入点 MAC。
-  fake_wifi_mac:
-    name: 虚假 WiFi MAC
-    description: 虚假 WiFi 客户端 MAC。
   fake_wifi_speed:
     name: 虚假 WiFi 速率
     description: 虚假 WiFi 连接速率（Mbps）。
+  device_type:
+    name: 设备类型
+    description: 选择模拟手机（Pixel 7，含 IMEI）或平板（Pixel Tablet，无 SIM/IMEI）。MAC、序列号、IMEI 与型号/品牌/指纹按所选设备生成并保持稳定。
   adb_secure:
     name: ADB 授权认证
     description: 是否启用 ADB 调试授权认证。
@@ -51,24 +48,6 @@ configuration:
   gpu_mode:
     name: GPU 模式
     description: host 为 Rockchip Mali kbase 硬件加速（默认，需 HAOS-CN 19.1.dev530226738210001 或更新内核）；guest 为软件渲染，仅用于无 Mali kbase 的环境（LineageOS 24 在 guest 下无法完成启动）。
-  characteristics:
-    name: 设备形态
-    description: ro.build.characteristics，如 tablet（平板，无 SIM/IMEI）、default（手机）、tv。
-  product_model:
-    name: 设备型号
-    description: ro.product.model，App 读取识别为具体手机。
-  product_manufacturer:
-    name: 设备制造商
-    description: ro.product.manufacturer。
-  product_brand:
-    name: 设备品牌
-    description: ro.product.brand。
-  serialno:
-    name: 设备序列号
-    description: ro.serialno，用于设备指纹。
-  sim_imei:
-    name: SIM 卡 IMEI
-    description: gsm.sim.imei，App 读取识别为真实手机。
   accel_x:
     name: 加速度计 X
     description: 模拟加速度计 X 轴（m/s²）。

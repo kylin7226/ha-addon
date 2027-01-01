@@ -140,9 +140,8 @@ ls -l /dev/dma_heap/
 | `magisk` | `true` | `androidboot.redroid_magisk=1` | 启用内置 Magisk |
 | `fake_wifi` | `true` | `androidboot.redroid_fake_wifi=1` | 启用虚假 WiFi |
 | `fake_wifi_ssid` | `FakeWiFi` | `androidboot.redroid_fake_wifi_ssid` | 虚假 WiFi SSID，避免空格 |
-| `fake_wifi_bssid` | `66:55:44:33:22:11` | `androidboot.redroid_fake_wifi_bssid` | 虚假 WiFi BSSID |
-| `fake_wifi_mac` | `11:22:33:44:55:66` | `androidboot.redroid_fake_wifi_mac` | 虚假 WiFi MAC |
 | `fake_wifi_speed` | `866` | `androidboot.redroid_fake_wifi_speed` | 虚假 WiFi 速率（Mbps） |
+| `device_type` | `tablet` | 设备档案 | `phone`（Pixel 7，含 IMEI）或 `tablet`（Pixel Tablet，无 SIM/IMEI）；型号、品牌、设备代号、指纹、序列号、WiFi MAC/BSSID 与 IMEI 均按所选设备生成并保持稳定 |
 | `adb_secure` | `true` | `ro.adb.secure` | 是否启用 ADB 调试授权认证 |
 | `create_secure_display` | `true` | `androidboot.redroid_create_secure_display` | 是否创建安全显示器 |
 | `enable_input_subsys` | `true` | `androidboot.redroid_enable_input_subsys` | 启用 input 子系统（scrcpy 物理键鼠） |
@@ -150,12 +149,6 @@ ls -l /dev/dma_heap/
 | `battery_level` | `100` | `androidboot.redroid_battery_level` | 电池电量（仅 lineage-24） |
 | `gles` | `false` | `androidboot.redroid_gles` | 使用 GLES 渲染后端（仅 lineage-24） |
 | `gpu_mode` | `host` | `androidboot.redroid_gpu_mode` | `host` 使用 Mali kbase 硬件加速（默认，需 HAOS-CN 已修复内核）；`guest` 软件渲染，仅用于无 Mali kbase 的环境，无法完成启动 |
-| `characteristics` | `tablet` | `ro.build.characteristics` | 设备形态：`tablet`（平板，无 SIM/IMEI）、`default`（手机）、`tv` |
-| `product_model` | `Pixel 7` | `ro.product.model` | 设备型号，App 读取识别为具体手机 |
-| `product_manufacturer` | `Google` | `ro.product.manufacturer` | 设备制造商 |
-| `product_brand` | `Google` | `ro.product.brand` | 设备品牌 |
-| `serialno` | `redroid001` | `ro.serialno` | 设备序列号，用于设备指纹 |
-| `sim_imei` | `358240051111110` | `gsm.sim.imei` | 模拟 SIM 卡 IMEI，App 读取识别为真实手机；`characteristics=tablet` 时不下发 |
 | `accel_x` | `0` | `androidboot.redroid.accel_x` | 加速度计 X 轴（m/s²） |
 | `accel_y` | `0` | `androidboot.redroid.accel_y` | 加速度计 Y 轴（m/s²） |
 | `accel_z` | `9.81` | `androidboot.redroid.accel_z` | 加速度计 Z 轴（m/s²，默认重力） |

@@ -3,6 +3,20 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.12
+
+- 设备模拟只保留 `device_type`（`phone` / `tablet`）两个内置档案：`phone` 为 Pixel 7（`panther`，含 IMEI），`tablet` 为 Pixel Tablet（`tangorpro`，无 SIM/IMEI）；移除 `characteristics`、`product_model`、`product_manufacturer`、`product_brand`、`serialno`、`sim_imei`、`fake_wifi_mac`、`fake_wifi_bssid` 等写死的身份选项。
+- 型号、品牌、制造商、设备代号、指纹、序列号、WiFi MAC/BSSID 与 IMEI 改为按所选设备档案和安装种子派生；首次启动生成 `.redroid-identity-seed` 持久化，重启身份稳定，切换 `device_type` 后身份随之变化，删除种子文件可重置。
+- 修复 `Pixel 7` 等带空格型号在启动参数中被截断成 `Pixel` 的问题：改为在启动前改写各分区 `build.prop`，`ro.product.model` 不再通过命令行下发；设备代号与指纹同步改为对应机型（`panther` / `tangorpro`）。
+- `tablet` 不生成也不下发任何 IMEI；`phone` 生成 TAC `35824005` 开头的 15 位 Luhn 合法 IMEI。
+
+### English
+
+- Device simulation is now limited to two built-in `device_type` profiles: `phone` = Pixel 7 (`panther`, with IMEI) and `tablet` = Pixel Tablet (`tangorpro`, no SIM/IMEI). Removed hardcoded identity options `characteristics`, `product_model`, `product_manufacturer`, `product_brand`, `serialno`, `sim_imei`, `fake_wifi_mac` and `fake_wifi_bssid`.
+- Model, brand, manufacturer, device, fingerprint, serial, fake Wi-Fi MAC/BSSID and IMEI are derived from the selected profile plus a per-installation seed persisted as `.redroid-identity-seed`: stable across restarts, changes when switching `device_type`, and reset by deleting the seed file.
+- Fixed models with spaces (e.g. `Pixel 7`) being truncated to `Pixel` in boot arguments by patching each partition's `build.prop` before init and no longer passing `ro.product.model` on the command line; device codename and fingerprint now match the selected device (`panther` / `tangorpro`).
+- `tablet` generates and passes no IMEI; `phone` generates a Luhn-valid 15-digit IMEI under TAC `35824005`.
+
 ## 1.0.11
 
 - `gpu_mode` 默认改回 `host`：HAOS-CN 已修复 `valhall_kbase` 供电域时序并内嵌 CSF 固件（提交 `4dd90d1`、`874faa7`），Rock 5B 实机在 19.1 内核下可用 Mali-G610 硬件渲染启动到桌面；`guest` 保留为无 Mali kbase 时的回退（LineageOS 24 在 `guest` 下无法完成启动）。

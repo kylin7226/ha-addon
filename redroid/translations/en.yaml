@@ -16,19 +16,16 @@ configuration:
     description: Enable the image's built-in Magisk.
   fake_wifi:
     name: Enable fake Wi-Fi
-    description: Enable fake Wi-Fi so apps read fixed Wi-Fi info.
+    description: Enable fake Wi-Fi so apps read Wi-Fi info generated for the selected device model.
   fake_wifi_ssid:
     name: Fake Wi-Fi SSID
     description: Fake Wi-Fi name, avoid spaces.
-  fake_wifi_bssid:
-    name: Fake Wi-Fi BSSID
-    description: Fake Wi-Fi access point MAC.
-  fake_wifi_mac:
-    name: Fake Wi-Fi MAC
-    description: Fake Wi-Fi client MAC.
   fake_wifi_speed:
     name: Fake Wi-Fi speed
     description: Fake Wi-Fi link speed (Mbps).
+  device_type:
+    name: Device type
+    description: Simulate a phone (Pixel 7, with IMEI) or a tablet (Pixel Tablet, no SIM/IMEI). MAC, serial, IMEI, model, brand and fingerprint are generated for the selected device and stay stable.
   adb_secure:
     name: ADB authorization
     description: Whether to enable ADB debugging authorization.
@@ -50,24 +47,6 @@ configuration:
   gpu_mode:
     name: GPU mode
     description: host = Rockchip Mali kbase GPU acceleration (default; requires HAOS-CN 19.1.dev530226738210001 or newer); guest = software rendering for systems without Mali kbase (LineageOS 24 cannot finish booting in guest mode).
-  characteristics:
-    name: Device characteristics
-    description: ro.build.characteristics, e.g. tablet (no SIM/IMEI), default (phone), tv.
-  product_model:
-    name: Device model
-    description: ro.product.model, apps read it as a specific phone.
-  product_manufacturer:
-    name: Device manufacturer
-    description: ro.product.manufacturer.
-  product_brand:
-    name: Device brand
-    description: ro.product.brand.
-  serialno:
-    name: Serial number
-    description: ro.serialno, used for device fingerprint.
-  sim_imei:
-    name: SIM IMEI
-    description: gsm.sim.imei, apps read it as a real phone.
   accel_x:
     name: Accelerometer X
     description: Simulated accelerometer X axis (m/s^2).

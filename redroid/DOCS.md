@@ -64,10 +64,19 @@ scrcpy --tcpip=<HAOS_IP>:5555
 
 ### 配置项
 
-见应用页面的「配置」标签。常用：`width`/`height`/`fps`/`dpi` 屏幕，`magisk`、`fake_wifi`，
-设备形态 `characteristics`（`tablet` 平板/`default` 手机/`tv`，平板无 SIM/IMEI），
-设备指纹 `product_model`/`product_manufacturer`/`product_brand`/`serialno`/`sim_imei`，
+见应用页面的「配置」标签。常用：`width`/`height`/`fps`/`dpi` 屏幕，`magisk`、`fake_wifi`、
+`fake_wifi_ssid`、`fake_wifi_speed`，设备类型 `device_type`，
 传感器 `accel_x/y/z`（加速度计 m/s²）与 `gyro_x/y/z`（陀螺仪 rad/s）。
+
+`device_type` 只有两个值：
+
+- `phone`：Pixel 7（`panther`），`ro.build.characteristics=default`，生成 15 位 Luhn 合法 IMEI 并通过 `gsm.sim.imei` 下发；
+- `tablet`（默认）：Pixel Tablet（`tangorpro`），`ro.build.characteristics=tablet`，不生成也不下发任何 IMEI。
+
+型号、品牌、制造商、设备代号、`ro.build.fingerprint`、序列号、WiFi MAC/BSSID 由所选设备档案派生，
+不再提供任意写死的设备信息选项。首次启动会在加载项数据目录生成 `.redroid-identity-seed` 作为
+派生种子；同一安装重启后身份保持不变，切换 `device_type` 会得到对应型号的新身份。
+删除 `.redroid-identity-seed` 后重启可重新生成一套新身份。
 
 <a id="en"></a>
 

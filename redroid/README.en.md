@@ -27,6 +27,14 @@ namespace `pid_max` to 65535 for 32-bit Android processes.
 Add this repository in **Settings → Add-ons → Add-on store → Repositories**, then install
 **Redroid Android (RK3588)**. Turn off **Protection mode** on the app page, then start it.
 
+## Device identity
+
+`device_type` selects the simulated device: `phone` = Pixel 7 (`panther`, with a generated Luhn-valid
+IMEI) or `tablet` = Pixel Tablet (`tangorpro`, no SIM/IMEI). Model, brand, manufacturer, device,
+fingerprint, serial, fake Wi-Fi MAC/BSSID and IMEI are derived from the selected profile and a
+per-installation seed stored in the add-on data directory (`.redroid-identity-seed`), so identity
+stays stable across restarts and changes when switching `device_type`; delete the seed file to reset.
+
 ## Connecting
 
 ```sh

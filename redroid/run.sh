@@ -57,6 +57,31 @@ opt_str() {
     esac
 }
 
+hash_hex() {
+    printf '%s' "$1" | sha256sum | cut -d' ' -f1
+}
+
+luhn_check_digit() {
+    printf '%s' "$1" | awk '{
+        n = length($0); sum = 0;
+        for (i = n; i >= 1; i--) {
+            d = substr($0, i, 1) + 0;
+            if ((n - i) % 2 == 0) {
+                d *= 2;
+                if (d > 9) d -= 9;
+            }
+            sum += d;
+        }
+        printf "%d\n", (10 - (sum % 10)) % 10;
+    }'
+}
+
+derive_mac() {
+    oui=$1
+    suffix=$(hash_hex "$2" | cut -c1-6)
+    printf '%s%s' "$oui" "$suffix" | sed 's/../&:/g; s/:$//'
+}
+
 GPU_MODE=$(opt_str gpu_mode host)
 
 setup_dev() {
@@ -220,8 +245,6 @@ DPI=$(opt_int dpi 320)
 MAGISK=$(opt_bool magisk 0)
 FAKE_WIFI=$(opt_bool fake_wifi 0)
 FAKE_WIFI_SSID=$(opt_str fake_wifi_ssid FakeWiFi)
-FAKE_WIFI_BSSID=$(opt_str fake_wifi_bssid 66:55:44:33:22:11)
-FAKE_WIFI_MAC=$(opt_str fake_wifi_mac 11:22:33:44:55:66)
 FAKE_WIFI_SPEED=$(opt_int fake_wifi_speed 866)
 ADB_SECURE=$(opt_bool adb_secure 1)
 CREATE_SECURE_DISPLAY=$(opt_bool create_secure_display 1)
@@ -229,18 +252,124 @@ ENABLE_INPUT_SUBSYS=$(opt_bool enable_input_subsys 0)
 POWER=$(opt_bool power 1)
 BATTERY_LEVEL=$(opt_int battery_level 100)
 GLES=$(opt_bool gles 0)
-CHARACTERISTICS=$(opt_str characteristics tablet)
-PRODUCT_MODEL=$(opt_str product_model "Pixel 7")
-PRODUCT_MANUFACTURER=$(opt_str product_manufacturer Google)
-PRODUCT_BRAND=$(opt_str product_brand Google)
-SERIALNO=$(opt_str serialno redroid001)
-SIM_IMEI=$(opt_str sim_imei 358240051111110)
+DEVICE_TYPE=$(opt_str device_type tablet)
 ACCEL_X=$(opt_float accel_x 0)
 ACCEL_Y=$(opt_float accel_y 0)
 ACCEL_Z=$(opt_float accel_z 9.81)
 GYRO_X=$(opt_float gyro_x 0)
 GYRO_Y=$(opt_float gyro_y 0)
 GYRO_Z=$(opt_float gyro_z 0)
+
+case "$DEVICE_TYPE" in
+    phone)
+        PROFILE_MODEL="Pixel 7"
+        PROFILE_MANUFACTURER="Google"
+        PROFILE_BRAND="google"
+        PROFILE_DEVICE="panther"
+        PROFILE_NAME="panther"
+        PROFILE_BOARD="panther"
+        PROFILE_CHARACTERISTICS="default"
+        PROFILE_OUI="3c286d"
+        PROFILE_TAC="35824005"
+        PROFILE_SERIAL_PREFIX="2A"
+        ;;
+    tablet)
+        PROFILE_MODEL="Pixel Tablet"
+        PROFILE_MANUFACTURER="Google"
+        PROFILE_BRAND="google"
+        PROFILE_DEVICE="tangorpro"
+        PROFILE_NAME="tangorpro"
+        PROFILE_BOARD="tangorpro"
+        PROFILE_CHARACTERISTICS="tablet"
+        PROFILE_OUI="3c286d"
+        PROFILE_TAC=""
+        PROFILE_SERIAL_PREFIX="3A"
+        ;;
+    *)
+        log "WARN: unknown device_type '$DEVICE_TYPE', using tablet"
+        DEVICE_TYPE=tablet
+        PROFILE_MODEL="Pixel Tablet"
+        PROFILE_MANUFACTURER="Google"
+        PROFILE_BRAND="google"
+        PROFILE_DEVICE="tangorpro"
+        PROFILE_NAME="tangorpro"
+        PROFILE_BOARD="tangorpro"
+        PROFILE_CHARACTERISTICS="tablet"
+        PROFILE_OUI="3c286d"
+        PROFILE_TAC=""
+        PROFILE_SERIAL_PREFIX="3A"
+        ;;
+esac
+
+# Stable per-installation seed. Deleting this file regenerates the identity.
+IDENTITY_SEED_FILE=/data/.redroid-identity-seed
+IDENTITY_SEED=""
+if [ -f "$IDENTITY_SEED_FILE" ]; then
+    IDENTITY_SEED=$(tr -d ' \n' < "$IDENTITY_SEED_FILE")
+fi
+case "$IDENTITY_SEED" in
+    ''|*[!0-9a-f]*) IDENTITY_SEED="" ;;
+esac
+if [ -z "$IDENTITY_SEED" ]; then
+    IDENTITY_SEED=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    (umask 077; printf '%s\n' "$IDENTITY_SEED" > "$IDENTITY_SEED_FILE") \
+        || log "WARN: cannot persist identity seed to $IDENTITY_SEED_FILE"
+fi
+
+IDENTITY_BASE="$DEVICE_TYPE|$PROFILE_DEVICE|$PROFILE_MODEL|$IDENTITY_SEED"
+SERIALNO="${PROFILE_SERIAL_PREFIX}$(hash_hex "serial|$IDENTITY_BASE" | cut -c1-12 | tr 'a-f' 'A-F')"
+WIFI_MAC=$(derive_mac "$PROFILE_OUI" "wifi|$IDENTITY_BASE")
+WIFI_BSSID=$(derive_mac "$PROFILE_OUI" "bssid|$IDENTITY_BASE")
+IMEI=""
+if [ -n "$PROFILE_TAC" ]; then
+    imei_mid=$((0x$(hash_hex "imei|$IDENTITY_BASE" | cut -c1-6) % 1000000))
+    imei_base=$(printf '%s%06d' "$PROFILE_TAC" "$imei_mid")
+    IMEI="${imei_base}$(luhn_check_digit "$imei_base")"
+fi
+if [ -n "$IMEI" ]; then
+    IMEI_STATE=generated
+else
+    IMEI_STATE=none
+fi
+
+patch_build_prop() {
+    f=$1
+    [ -f "$f" ] || return 0
+    rewrite_rc "$f" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.brand\)=.*$|\1=$PROFILE_BRAND|" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.manufacturer\)=.*$|\1=$PROFILE_MANUFACTURER|" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.model\)=.*$|\1=$PROFILE_MODEL|" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.device\)=.*$|\1=$PROFILE_DEVICE|" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.name\)=.*$|\1=$PROFILE_NAME|" \
+        -e "s|^\(ro\.product\.board\)=.*$|\1=$PROFILE_BOARD|" \
+        -e "s|^\(ro\.lineage\.device\)=.*$|\1=$PROFILE_DEVICE|" \
+        -e "s|redroid/redroid_arm64/redroid_arm64|$PROFILE_BRAND/$PROFILE_NAME/$PROFILE_DEVICE|g" \
+        -e "s|redroid17_arm64|$PROFILE_MODEL|g" \
+        -e "s|redroid_arm64|$PROFILE_DEVICE|g"
+}
+
+for prop in \
+    /system/build.prop \
+    /system/product/etc/build.prop \
+    /system/system_ext/etc/build.prop \
+    /vendor/build.prop \
+    /vendor/odm/etc/build.prop \
+    /vendor/odm_dlkm/etc/build.prop \
+    /vendor/vendor_dlkm/etc/build.prop; do
+    patch_build_prop "$prop"
+done
+
+if [ -f /system/build.prop ] && ! grep -q '^ro\.product\.model=' /system/build.prop; then
+    printf '%s\n' \
+        "ro.product.brand=$PROFILE_BRAND" \
+        "ro.product.manufacturer=$PROFILE_MANUFACTURER" \
+        "ro.product.model=$PROFILE_MODEL" \
+        "ro.product.device=$PROFILE_DEVICE" \
+        "ro.product.name=$PROFILE_NAME" \
+        "ro.product.board=$PROFILE_BOARD" \
+        "ro.serialno=$SERIALNO" \
+        "ro.boot.serialno=$SERIALNO" >> /system/build.prop
+fi
 
 set -- \
     androidboot.hardware=redroid \
@@ -252,14 +381,17 @@ set -- \
     "androidboot.redroid_create_secure_display=$CREATE_SECURE_DISPLAY" \
     "androidboot.redroid_enable_input_subsys=$ENABLE_INPUT_SUBSYS" \
     "ro.adb.secure=$ADB_SECURE" \
-    "ro.build.characteristics=$CHARACTERISTICS" \
+    "ro.build.characteristics=$PROFILE_CHARACTERISTICS" \
     "androidboot.redroid_power=$POWER" \
     "androidboot.redroid_battery_level=$BATTERY_LEVEL" \
     "androidboot.redroid_gles=$GLES" \
-    "ro.product.model=$PRODUCT_MODEL" \
-    "ro.product.manufacturer=$PRODUCT_MANUFACTURER" \
-    "ro.product.brand=$PRODUCT_BRAND" \
+    "ro.product.brand=$PROFILE_BRAND" \
+    "ro.product.manufacturer=$PROFILE_MANUFACTURER" \
+    "ro.product.device=$PROFILE_DEVICE" \
+    "ro.product.name=$PROFILE_NAME" \
+    "ro.product.board=$PROFILE_BOARD" \
     "ro.serialno=$SERIALNO" \
+    "ro.boot.serialno=$SERIALNO" \
     "androidboot.redroid.accel_x=$ACCEL_X" \
     "androidboot.redroid.accel_y=$ACCEL_Y" \
     "androidboot.redroid.accel_z=$ACCEL_Z" \
@@ -267,12 +399,9 @@ set -- \
     "androidboot.redroid.gyro_y=$GYRO_Y" \
     "androidboot.redroid.gyro_z=$GYRO_Z"
 
-# Tablets have no SIM slot, so apps that authenticate via IMEI should not see one.
-# Only pass gsm.sim.imei for non-tablet form factors (e.g. default / tv).
-case "$CHARACTERISTICS" in
-    tablet) ;;
-    *) set -- "$@" "gsm.sim.imei=$SIM_IMEI" ;;
-esac
+if [ -n "$IMEI" ]; then
+    set -- "$@" "gsm.sim.imei=$IMEI"
+fi
 
 if [ "$MAGISK" = "1" ]; then
     set -- "$@" androidboot.redroid_magisk=1
@@ -282,10 +411,10 @@ if [ "$FAKE_WIFI" = "1" ]; then
     set -- "$@" \
         androidboot.redroid_fake_wifi=1 \
         "androidboot.redroid_fake_wifi_ssid=$FAKE_WIFI_SSID" \
-        "androidboot.redroid_fake_wifi_bssid=$FAKE_WIFI_BSSID" \
-        "androidboot.redroid_fake_wifi_mac=$FAKE_WIFI_MAC" \
+        "androidboot.redroid_fake_wifi_bssid=$WIFI_BSSID" \
+        "androidboot.redroid_fake_wifi_mac=$WIFI_MAC" \
         "androidboot.redroid_fake_wifi_speed=$FAKE_WIFI_SPEED"
 fi
 
-log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, gpu=${GPU_MODE}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE})"
+log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, gpu=${GPU_MODE}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE}, device=${DEVICE_TYPE}/${PROFILE_MODEL}, serial=${SERIALNO}, imei=${IMEI_STATE})"
 exec /init "$@"

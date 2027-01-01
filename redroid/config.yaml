@@ -1,5 +1,5 @@
 name: Redroid Android (RK3588)
-version: "1.0.11"
+version: "1.0.12"
 slug: redroid
 description: 在 Rock 5B / RK3588 上运行 Android（redroid-rk3588）｜Run Android (redroid-rk3588) on Rock 5B / RK3588 Home Assistant OS
 url: https://github.com/CNflysky/redroid-rk3588
@@ -42,8 +42,7 @@ options:
   magisk: true
   fake_wifi: true
   fake_wifi_ssid: FakeWiFi
-  fake_wifi_bssid: "66:55:44:33:22:11"
-  fake_wifi_mac: "11:22:33:44:55:66"
+  device_type: tablet
   fake_wifi_speed: 866
   adb_secure: true
   create_secure_display: true
@@ -52,12 +51,6 @@ options:
   battery_level: 100
   gles: false
   gpu_mode: host
-  characteristics: tablet
-  product_model: Pixel 7
-  product_manufacturer: Google
-  product_brand: Google
-  serialno: redroid001
-  sim_imei: "358240051111110"
   accel_x: 0
   accel_y: 0
   accel_z: 9.81
@@ -72,8 +65,7 @@ schema:
   magisk: bool
   fake_wifi: bool
   fake_wifi_ssid: str(1,32)
-  fake_wifi_bssid: str(1,32)
-  fake_wifi_mac: str(1,32)
+  device_type: list(phone|tablet)
   fake_wifi_speed: int(1,10000)
   adb_secure: bool
   create_secure_display: bool
@@ -82,12 +74,6 @@ schema:
   battery_level: int(0,100)
   gles: bool
   gpu_mode: str(1,16)
-  characteristics: str(1,32)
-  product_model: str(1,64)
-  product_manufacturer: str(1,64)
-  product_brand: str(1,64)
-  serialno: str(1,64)
-  sim_imei: str(1,32)
   accel_x: float
   accel_y: float
   accel_z: float
