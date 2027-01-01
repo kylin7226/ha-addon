@@ -3,6 +3,24 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.13
+
+- 真正开启 Magisk root：`init.magisk.rc` 的 `post-fs-data` 改为常驻 `magiskd` service，避免 init 在 `exec` 临时 service 退出后杀掉整个 cgroup（容器 cgroup 根拒绝 daemon 迁出，返回 `EBUSY`），`magiskd` 与 `su` 保持可用，`bootloop` 计数不再累积进入安全模式。
+- 默认语言设为简体中文：改写各分区 `ro.product.locale=zh-CN`；首次启动（`persist.sys.locale` 为空时）设置 `persist.sys.locale=zh-Hans-CN`，之后保留用户在系统设置中的修改。
+- 默认时区设为北京：首次启动（`persist.sys.timezone` 为空时）设置 `persist.sys.timezone=Asia/Shanghai`，之后保留用户修改。
+- 镜像内置中文输入法 Trime（同文输入法）3.3.14 arm64（含 `pinyin_simp` 简体拼音方案），首次启动自动安装、启用并设为默认输入法；首次安装时预置为应用内部存储，跳过 3.3 默认外部同步存储的手动授权，开箱即可输入中文。
+- `device_type: tablet` 将 `ro.vendor.api_level` 设为 `202404`，让系统按 Wi-Fi-only 设备隐藏 Settings 中的 IMEI/电话/SIM 行；`phone` 保持原值并继续生成 IMEI，同时通过 `gsm.sim.imei` 属性下发（Android 17 镜像没有电话服务，Settings 的 IMEI 值仍可能显示未知）。
+- 切换 `device_type` 时同步更新通用与各分区的 `ro.product.model`/`brand`/`manufacturer`/`device`/`name`/`board`，避免已有数据切换档案后通用型号仍保留旧值。
+
+### English
+
+- Actually enable Magisk root: change the `post-fs-data` action in `init.magisk.rc` to a long-lived `magiskd` service. Android init kills the temporary oneshot service cgroup created by `exec` once the command exits (and the container cgroup root rejects the daemon's cgroup escape with `EBUSY`), so `magiskd` and `su` now stay available and the `bootloop` counter no longer accumulates into safe mode.
+- Default language is Simplified Chinese: rewrite `ro.product.locale=zh-CN` in each partition's `build.prop`, and on first boot (when `persist.sys.locale` is empty) set `persist.sys.locale=zh-Hans-CN`; later changes in Android Settings are preserved.
+- Default timezone is Beijing: on first boot (when `persist.sys.timezone` is empty) set `persist.sys.timezone=Asia/Shanghai`; later changes are preserved.
+- Bundle the Chinese IME Trime 3.3.14 arm64 (with the `pinyin_simp` Simplified Chinese Pinyin schema) in the image; on first boot it is installed, enabled and selected as the default IME, with its storage mode preset to app-specific storage so it works without the manual SAF grant required by 3.3's default external sync mode.
+- For `device_type: tablet`, set `ro.vendor.api_level=202404` so Android treats it as Wi-Fi-only and hides the IMEI/phone/SIM rows in Settings; `phone` keeps the original value and still generates an IMEI, also exposing it via the `gsm.sim.imei` property (the Android 17 image has no telephony service, so the IMEI value in Settings may still show as unknown).
+- Switching `device_type` now updates both the generic and per-partition `ro.product.model`/`brand`/`manufacturer`/`device`/`name`/`board` properties, so the generic model no longer keeps the previous profile's value on existing data.
+
 ## 1.0.12
 
 - 设备模拟只保留 `device_type`（`phone` / `tablet`）两个内置档案：`phone` 为 Pixel 7（`panther`，含 IMEI），`tablet` 为 Pixel Tablet（`tangorpro`，无 SIM/IMEI）；移除 `characteristics`、`product_model`、`product_manufacturer`、`product_brand`、`serialno`、`sim_imei`、`fake_wifi_mac`、`fake_wifi_bssid` 等写死的身份选项。

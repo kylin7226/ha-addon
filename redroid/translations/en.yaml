@@ -13,7 +13,7 @@ configuration:
     description: Display density.
   magisk:
     name: Enable Magisk
-    description: Enable the image's built-in Magisk.
+    description: Enable the image's built-in Magisk (root daemon stays running, su available).
   fake_wifi:
     name: Enable fake Wi-Fi
     description: Enable fake Wi-Fi so apps read Wi-Fi info generated for the selected device model.
@@ -25,7 +25,7 @@ configuration:
     description: Fake Wi-Fi link speed (Mbps).
   device_type:
     name: Device type
-    description: Simulate a phone (Pixel 7, with IMEI) or a tablet (Pixel Tablet, no SIM/IMEI). MAC, serial, IMEI, model, brand and fingerprint are generated for the selected device and stay stable.
+    description: Simulate a phone (Pixel 7, generated IMEI) or a tablet (Pixel Tablet, no SIM/IMEI and hides the system IMEI/phone/SIM rows). MAC, serial, IMEI, model, brand and fingerprint are generated for the selected device and stay stable.
   adb_secure:
     name: ADB authorization
     description: Whether to enable ADB debugging authorization.

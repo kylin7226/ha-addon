@@ -38,6 +38,20 @@ COPY --from=base /system/lib64/libalarm_jni.so /libs/libalarm_jni.so
 COPY patch-binaries.py /patch-binaries.py
 RUN python3 /patch-binaries.py /libs
 
+# 中文输入法：同文输入法 Trime 3.3.14（arm64）在构建期下载并校验 sha256。
+# 首次启动由 redroid-firstboot.sh 安装、启用并设为默认输入法；预置为应用内部存储，
+# 避免 3.3 默认的外部同步存储需要用户手动选择目录授权。
+# Chinese IME: Trime 3.3.14 (arm64) is downloaded and sha256-verified at build time.
+# On first boot redroid-firstboot.sh installs, enables and selects it; its storage
+# mode is preset to app-specific storage so it works without a manual SAF grant.
+FROM docker.io/library/debian:12 AS trime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 3 -o /trime.apk \
+        "https://github.com/osfans/trime/releases/download/v3.3.14/com.osfans.trime-v3.3.14-0-g09f3b729-arm64-v8a-release.apk" \
+    && echo "8668e503f8b1677ff05e657c06ebb55199b9754ea96d0a1bcf09cfca8794b4c1  /trime.apk" | sha256sum -c -
+
 FROM base
 COPY --from=base /system/bin/bootstrap/linker64 /apex/com.android.runtime/bin/linker64
 COPY --from=base /system/lib64/bootstrap/libc.so /apex/com.android.runtime/lib64/bionic/libc.so
@@ -48,6 +62,7 @@ COPY --from=initpatch /tmp/init /system/bin/init
 COPY --from=binpatch /libs/libinputflinger.so /system/lib64/libinputflinger.so
 COPY --from=binpatch /libs/libmeminfo.so /system/lib64/libmeminfo.so
 COPY --from=binpatch /libs/libalarm_jni.so /system/lib64/libalarm_jni.so
+COPY --from=trime /trime.apk /vendor/etc/redroid-trime.apk
 COPY run.sh /redroid-run.sh
 ENTRYPOINT ["/system/bin/sh", "/redroid-run.sh"]
 

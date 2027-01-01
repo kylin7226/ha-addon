@@ -14,7 +14,7 @@ configuration:
     description: 显示密度。
   magisk:
     name: 启用 Magisk
-    description: 启用镜像内置的 Magisk。
+    description: 启用镜像内置的 Magisk（root daemon 常驻，su 可用）。
   fake_wifi:
     name: 启用虚假 WiFi
     description: 启用虚假 WiFi，让 App 读取到按设备型号生成的 WiFi 信息。
@@ -26,7 +26,7 @@ configuration:
     description: 虚假 WiFi 连接速率（Mbps）。
   device_type:
     name: 设备类型
-    description: 选择模拟手机（Pixel 7，含 IMEI）或平板（Pixel Tablet，无 SIM/IMEI）。MAC、序列号、IMEI 与型号/品牌/指纹按所选设备生成并保持稳定。
+    description: 选择模拟手机（Pixel 7，生成 IMEI）或平板（Pixel Tablet，无 SIM/IMEI 并隐藏系统 IMEI/电话/SIM 行）。MAC、序列号、IMEI 与型号/品牌/指纹按所选设备生成并保持稳定。
   adb_secure:
     name: ADB 授权认证
     description: 是否启用 ADB 调试授权认证。

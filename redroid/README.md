@@ -141,7 +141,7 @@ ls -l /dev/dma_heap/
 | `fake_wifi` | `true` | `androidboot.redroid_fake_wifi=1` | 启用虚假 WiFi |
 | `fake_wifi_ssid` | `FakeWiFi` | `androidboot.redroid_fake_wifi_ssid` | 虚假 WiFi SSID，避免空格 |
 | `fake_wifi_speed` | `866` | `androidboot.redroid_fake_wifi_speed` | 虚假 WiFi 速率（Mbps） |
-| `device_type` | `tablet` | 设备档案 | `phone`（Pixel 7，含 IMEI）或 `tablet`（Pixel Tablet，无 SIM/IMEI）；型号、品牌、设备代号、指纹、序列号、WiFi MAC/BSSID 与 IMEI 均按所选设备生成并保持稳定 |
+| `device_type` | `tablet` | 设备档案 | `phone`（Pixel 7，生成 IMEI）或 `tablet`（Pixel Tablet，无 SIM/IMEI 并隐藏系统 IMEI/电话/SIM 行）；型号、品牌、设备代号、指纹、序列号、WiFi MAC/BSSID 与 IMEI 均按所选设备生成并保持稳定 |
 | `adb_secure` | `true` | `ro.adb.secure` | 是否启用 ADB 调试授权认证 |
 | `create_secure_display` | `true` | `androidboot.redroid_create_secure_display` | 是否创建安全显示器 |
 | `enable_input_subsys` | `true` | `androidboot.redroid_enable_input_subsys` | 启用 input 子系统（scrcpy 物理键鼠） |
@@ -158,6 +158,10 @@ ls -l /dev/dma_heap/
 
 默认 `boot: manual`（不随 HAOS 自动启动）。确认工作正常后，可在加载项页面打开
 “随系统启动”，或将 `config.yaml` 中的 `boot` 改为 `auto`。
+
+首次启动默认语言为简体中文、时区为北京；镜像内置同文输入法 Trime（含简体拼音方案），
+首次启动自动安装并设为默认输入法；开启 `magisk` 时 `magiskd` 常驻，`su` 可用。
+在 Android 系统设置里修改语言、时区或输入法后会保留，不会被启动脚本覆盖。
 
 ## 连接 Android
 

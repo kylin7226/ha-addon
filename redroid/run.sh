@@ -234,6 +234,99 @@ patch_init_rc() {
         [ -f "$f" ] || continue
         rewrite_rc "$f" -e '/reboot_on_failure/d'
     done
+
+    # Magisk 的 post-fs-data 用 init exec 运行：init 会把它当成临时 oneshot service，
+    # 命令退出后连同整个 service cgroup 一起杀掉；容器 cgroup 根又拒绝 daemon 迁出
+    # （EBUSY），magiskd 因此存活不下来，bootloop 计数累积后进入 Safe mode。
+    # 改为常驻 service，让 daemon 与 post-fs-data 都留在存活的 cgroup 里。
+    if [ -f /vendor/etc/init/init.magisk.rc ] \
+        && ! grep -q '^service magiskd ' /vendor/etc/init/init.magisk.rc; then
+        rewrite_rc /vendor/etc/init/init.magisk.rc \
+            -e 's|^    exec - 0 0 -- /debug_ramdisk/magisk --post-fs-data$|    start magiskd|'
+        printf '%s\n' '' \
+            'service magiskd /system/bin/sh -c "/debug_ramdisk/magisk --daemon; /debug_ramdisk/magisk --post-fs-data; while true; do sleep 3600; done"' \
+            '    user root' \
+            '    group root' \
+            '    disabled' >> /vendor/etc/init/init.magisk.rc
+    fi
+}
+
+write_redroid_init_files() {
+    # 不能用 heredoc：run.sh 在 Android init 之前运行，此时 mksh 写 heredoc
+    # 临时文件所需的 /tmp 尚不存在，cat 会得到空输入并生成 0 字节文件。
+    printf '%s\n' \
+        '#!/system/bin/sh' \
+        'if [ -z "$(/system/bin/getprop persist.sys.locale)" ]; then' \
+        '    /system/bin/setprop persist.sys.locale zh-Hans-CN' \
+        'fi' \
+        'if [ -z "$(/system/bin/getprop persist.sys.timezone)" ]; then' \
+        '    /system/bin/setprop persist.sys.timezone Asia/Shanghai' \
+        'fi' \
+        'if [ -f /vendor/etc/redroid-imei ]; then' \
+        '    /system/bin/setprop gsm.sim.imei "$(cat /vendor/etc/redroid-imei)"' \
+        'fi' > /vendor/etc/redroid-defaults.sh
+    chmod 0755 /vendor/etc/redroid-defaults.sh
+    rm -f /vendor/etc/redroid-imei
+    if [ -n "$IMEI" ]; then
+        printf '%s\n' "$IMEI" > /vendor/etc/redroid-imei
+        chmod 0644 /vendor/etc/redroid-imei
+    fi
+
+    printf '%s\n' \
+        '#!/system/bin/sh' \
+        '' \
+        'TRIME_PKG=com.osfans.trime' \
+        'TRIME_IME=com.osfans.trime/.ime.core.TrimeInputMethodService' \
+        'TRIME_APK=/vendor/etc/redroid-trime.apk' \
+        'MARKER=/data/.redroid-trime-initialized' \
+        '' \
+        '[ -f "$MARKER" ] && exit 0' \
+        '[ -f "$TRIME_APK" ] || exit 0' \
+        '' \
+        'if ! /system/bin/pm path "$TRIME_PKG" >/dev/null 2>&1; then' \
+        '    /system/bin/pm install -r "$TRIME_APK" >/dev/null 2>&1 || exit 0' \
+        'fi' \
+        '/system/bin/pm path "$TRIME_PKG" >/dev/null 2>&1 || exit 0' \
+        '' \
+        '# Trime 3.3 默认使用外部同步存储，需要用户手动选择目录授权，否则 Rime 拒绝启动。' \
+        '# 首次安装后预置为应用内部存储，开箱即可使用内置的 pinyin_simp 简体拼音方案。' \
+        'uid=$(/system/bin/pm list packages -U "$TRIME_PKG" 2>/dev/null \' \
+        "    | sed -n 's/.*uid:\\([0-9][0-9]*\\).*/\\1/p' | head -n 1)" \
+        'if [ -n "$uid" ]; then' \
+        '    prefs_dir=/data/data/$TRIME_PKG/shared_prefs' \
+        '    prefs=$prefs_dir/${TRIME_PKG}_preferences.xml' \
+        '    mkdir -p "$prefs_dir"' \
+        "    if [ ! -f \"\$prefs\" ] || ! grep -q 'profile_data_storage_mode' \"\$prefs\"; then" \
+        "        cat > \"\$prefs\" <<'XML'" \
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" \
+        '<map>' \
+        '    <string name="profile_data_storage_mode">APP_STORAGE</string>' \
+        '</map>' \
+        'XML' \
+        '    fi' \
+        '    chown "$uid:$uid" "$prefs_dir" "$prefs" 2>/dev/null' \
+        '    chmod 0771 "$prefs_dir" 2>/dev/null' \
+        '    chmod 0660 "$prefs" 2>/dev/null' \
+        'fi' \
+        '' \
+        '/system/bin/ime enable "$TRIME_IME" >/dev/null 2>&1 || exit 0' \
+        'current=$(/system/bin/settings get secure default_input_method 2>/dev/null)' \
+        'case "$current" in' \
+        "    ''|null|com.android.inputmethod.latin/*|com.osfans.trime/*)" \
+        '        /system/bin/ime set "$TRIME_IME" >/dev/null 2>&1' \
+        '        ;;' \
+        'esac' \
+        'touch "$MARKER"' > /vendor/etc/redroid-firstboot.sh
+    chmod 0755 /vendor/etc/redroid-firstboot.sh
+
+    printf '%s\n' \
+        'on post-fs-data' \
+        '    exec - 0 0 -- /system/bin/sh /vendor/etc/redroid-defaults.sh' \
+        '' \
+        'on property:sys.boot_completed=1' \
+        '    exec - 0 0 -- /system/bin/sh /vendor/etc/redroid-firstboot.sh' \
+        > /vendor/etc/init/redroid-defaults.rc
+    chmod 0644 /vendor/etc/init/redroid-defaults.rc
 }
 
 patch_init_rc
@@ -336,16 +429,23 @@ patch_build_prop() {
     f=$1
     [ -f "$f" ] || return 0
     rewrite_rc "$f" \
+        -e "s|^\(ro\.product\.brand\)=.*$|\1=$PROFILE_BRAND|" \
         -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.brand\)=.*$|\1=$PROFILE_BRAND|" \
+        -e "s|^\(ro\.product\.manufacturer\)=.*$|\1=$PROFILE_MANUFACTURER|" \
         -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.manufacturer\)=.*$|\1=$PROFILE_MANUFACTURER|" \
+        -e "s|^\(ro\.product\.model\)=.*$|\1=$PROFILE_MODEL|" \
         -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.model\)=.*$|\1=$PROFILE_MODEL|" \
+        -e "s|^\(ro\.product\.device\)=.*$|\1=$PROFILE_DEVICE|" \
         -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.device\)=.*$|\1=$PROFILE_DEVICE|" \
+        -e "s|^\(ro\.product\.name\)=.*$|\1=$PROFILE_NAME|" \
         -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.name\)=.*$|\1=$PROFILE_NAME|" \
         -e "s|^\(ro\.product\.board\)=.*$|\1=$PROFILE_BOARD|" \
+        -e "s|^\(ro\.product\.[A-Za-z0-9_]*\.board\)=.*$|\1=$PROFILE_BOARD|" \
         -e "s|^\(ro\.lineage\.device\)=.*$|\1=$PROFILE_DEVICE|" \
         -e "s|redroid/redroid_arm64/redroid_arm64|$PROFILE_BRAND/$PROFILE_NAME/$PROFILE_DEVICE|g" \
         -e "s|redroid17_arm64|$PROFILE_MODEL|g" \
-        -e "s|redroid_arm64|$PROFILE_DEVICE|g"
+        -e "s|redroid_arm64|$PROFILE_DEVICE|g" \
+        -e 's|^\(ro\.product\.locale\)=.*$|\1=zh-CN|'
 }
 
 for prop in \
@@ -369,6 +469,40 @@ if [ -f /system/build.prop ] && ! grep -q '^ro\.product\.model=' /system/build.p
         "ro.product.board=$PROFILE_BOARD" \
         "ro.serialno=$SERIALNO" \
         "ro.boot.serialno=$SERIALNO" >> /system/build.prop
+fi
+
+for prop in /system/build.prop /system/product/etc/build.prop; do
+    [ -f "$prop" ] || continue
+    if ! grep -q '^ro\.product\.locale=' "$prop"; then
+        printf 'ro.product.locale=zh-CN\n' >> "$prop"
+    fi
+done
+
+# 平板档案没有蜂窝数据能力。Android 15+ 要求 2024Q2 及之后的设备通过系统特性
+# 声明 telephony 子能力；该镜像没有 FEATURE_TELEPHONY_DATA 且 ro.vendor.api_level
+# 缺省回退到 first_api_level=34，会走旧版 config_mobile_data_capable=true 分支，
+# 导致 Settings 仍显示 IMEI/电话/SIM 行。仅对 tablet 抬高 vendor API level 到 202404，
+# 让系统判定为 Wi-Fi-only 并隐藏这些行；phone 档案保持原值。
+for prop in \
+    /system/build.prop \
+    /system/product/etc/build.prop \
+    /system/system_ext/etc/build.prop \
+    /vendor/build.prop \
+    /vendor/odm/etc/build.prop \
+    /vendor/odm_dlkm/etc/build.prop \
+    /vendor/vendor_dlkm/etc/build.prop; do
+    [ -f "$prop" ] || continue
+    if [ "$DEVICE_TYPE" = "tablet" ]; then
+        if grep -q '^ro\.vendor\.api_level=' "$prop"; then
+            rewrite_rc "$prop" -e 's|^ro\.vendor\.api_level=.*$|ro.vendor.api_level=202404|'
+        fi
+    else
+        rewrite_rc "$prop" -e '/^ro\.vendor\.api_level=202404$/d'
+    fi
+done
+if [ "$DEVICE_TYPE" = "tablet" ] && [ -f /system/build.prop ] \
+    && ! grep -q '^ro\.vendor\.api_level=' /system/build.prop; then
+    printf 'ro.vendor.api_level=202404\n' >> /system/build.prop
 fi
 
 set -- \
@@ -399,10 +533,6 @@ set -- \
     "androidboot.redroid.gyro_y=$GYRO_Y" \
     "androidboot.redroid.gyro_z=$GYRO_Z"
 
-if [ -n "$IMEI" ]; then
-    set -- "$@" "gsm.sim.imei=$IMEI"
-fi
-
 if [ "$MAGISK" = "1" ]; then
     set -- "$@" androidboot.redroid_magisk=1
 fi
@@ -415,6 +545,8 @@ if [ "$FAKE_WIFI" = "1" ]; then
         "androidboot.redroid_fake_wifi_mac=$WIFI_MAC" \
         "androidboot.redroid_fake_wifi_speed=$FAKE_WIFI_SPEED"
 fi
+
+write_redroid_init_files
 
 log "Starting Android (${WIDTH}x${HEIGHT}@${FPS}, dpi=${DPI}, gpu=${GPU_MODE}, magisk=${MAGISK}, fake_wifi=${FAKE_WIFI}, adb_secure=${ADB_SECURE}, device=${DEVICE_TYPE}/${PROFILE_MODEL}, serial=${SERIALNO}, imei=${IMEI_STATE})"
 exec /init "$@"

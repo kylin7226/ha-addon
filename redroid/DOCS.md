@@ -47,6 +47,25 @@ LineageOS 24 的 `surfaceflinger` 依赖 Vulkan/EGL，`guest` 下无法达到 `s
 启动脚本还会把容器 PID 命名空间的 `kernel.pid_max` 降到 65535，避免 32 位 Android 进程
 遇到 PID > 65535 时中止并递归拉起 `crash_dump32` 导致 fork 炸弹。
 
+### 默认语言、时区与中文输入法
+
+- 首次启动默认语言为简体中文：改写各分区 `ro.product.locale=zh-CN`，并在
+  `persist.sys.locale` 为空时设置 `persist.sys.locale=zh-Hans-CN`。
+- 默认时区为北京：在 `persist.sys.timezone` 为空时设置 `persist.sys.timezone=Asia/Shanghai`。
+- 之后在 Android 系统设置中修改语言或时区会保留，启动脚本只在属性为空时写入默认值。
+- 镜像内置同文输入法 Trime 3.3.14（arm64，含 `pinyin_simp` 简体拼音方案），构建期从
+  GitHub Release 下载并校验 sha256。首次启动（`/data/.redroid-trime-initialized` 不存在时）
+  自动安装、启用并设为默认输入法，并预置为应用内部存储，无需手动选择存储目录；
+  若用户已手动选择其他输入法则保留用户选择。
+
+### Magisk root
+
+镜像内的 `init.magisk.rc` 在启动前由 `run.sh` 修补：`post-fs-data` 不再用 `exec` 启动
+临时进程，而是启动常驻的 `magiskd` service。容器 cgroup 根拒绝 Magisk daemon 迁出
+（`EBUSY`），原来的 `exec` 进程退出后 init 会清理整个临时 service cgroup 并杀掉
+`magiskd`，导致 `su` 不可用且 `bootloop` 计数累积进入安全模式。修补后 `magiskd`
+保持运行，`su` 可用，`boot-completed` 正常触发并将 `bootloop` 归零。
+
 ### 保护模式
 
 本应用需要访问宿主机 GPU、DMA-BUF、binder 等设备，配置了 `full_access: true`。
@@ -70,8 +89,8 @@ scrcpy --tcpip=<HAOS_IP>:5555
 
 `device_type` 只有两个值：
 
-- `phone`：Pixel 7（`panther`），`ro.build.characteristics=default`，生成 15 位 Luhn 合法 IMEI 并通过 `gsm.sim.imei` 下发；
-- `tablet`（默认）：Pixel Tablet（`tangorpro`），`ro.build.characteristics=tablet`，不生成也不下发任何 IMEI。
+- `phone`：Pixel 7（`panther`），`ro.build.characteristics=default`，生成 15 位 Luhn 合法 IMEI 并通过 `gsm.sim.imei` 属性下发（该镜像没有电话服务，Settings 的 IMEI 值可能显示“未知”）；
+- `tablet`（默认）：Pixel Tablet（`tangorpro`），`ro.build.characteristics=tablet`，不生成任何 IMEI，并将 `ro.vendor.api_level` 设为 `202404`，使系统按 Wi-Fi-only 设备隐藏 Settings 中的 IMEI/电话/SIM 行。
 
 型号、品牌、制造商、设备代号、`ro.build.fingerprint`、序列号、WiFi MAC/BSSID 由所选设备档案派生，
 不再提供任意写死的设备信息选项。首次启动会在加载项数据目录生成 `.redroid-identity-seed` 作为
@@ -124,6 +143,25 @@ verifies both the original and patched sha256:
 The startup script also lowers `kernel.pid_max` to 65535 in the container's PID namespace, so
 32-bit Android processes never abort on PIDs > 65535 and recursively respawn `crash_dump32`
 into a fork bomb.
+
+### Default language, timezone and Chinese IME
+
+On first boot the default language is Simplified Chinese (`ro.product.locale=zh-CN` and
+`persist.sys.locale=zh-Hans-CN` when empty) and the default timezone is Beijing
+(`persist.sys.timezone=Asia/Shanghai` when empty). Changes made later in Android Settings are
+preserved. The image bundles Trime 3.3.14 (arm64, with the `pinyin_simp` Simplified Chinese
+Pinyin schema), downloaded and sha256-verified at build time; on first boot it is installed,
+enabled and selected as the default IME with app-specific storage preset so no manual storage
+grant is required.
+
+### Magisk root
+
+`run.sh` patches `init.magisk.rc` before init starts: `post-fs-data` now starts a long-lived
+`magiskd` service instead of using `exec`. The container cgroup root rejects the daemon's
+cgroup escape with `EBUSY`, so init previously killed `magiskd` together with the temporary
+`exec` service cgroup, leaving `su` unavailable and accumulating the `bootloop` counter into
+safe mode. With the service fix, `magiskd` and `su` stay available and `boot-completed`
+resets the `bootloop` counter.
 
 ### Protection mode
 

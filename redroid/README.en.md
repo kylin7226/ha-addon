@@ -30,10 +30,18 @@ Add this repository in **Settings → Add-ons → Add-on store → Repositories*
 ## Device identity
 
 `device_type` selects the simulated device: `phone` = Pixel 7 (`panther`, with a generated Luhn-valid
-IMEI) or `tablet` = Pixel Tablet (`tangorpro`, no SIM/IMEI). Model, brand, manufacturer, device,
+IMEI) or `tablet` = Pixel Tablet (`tangorpro`, no SIM/IMEI, with `ro.vendor.api_level=202404` so
+Android hides the IMEI/phone/SIM rows in Settings). Model, brand, manufacturer, device,
 fingerprint, serial, fake Wi-Fi MAC/BSSID and IMEI are derived from the selected profile and a
 per-installation seed stored in the add-on data directory (`.redroid-identity-seed`), so identity
 stays stable across restarts and changes when switching `device_type`; delete the seed file to reset.
+
+## Defaults and root
+
+The default language on first boot is Simplified Chinese and the default timezone is Beijing;
+later changes in Android Settings are preserved. The image bundles the Trime Chinese IME (with
+the `pinyin_simp` schema) and installs, enables and selects it as the default IME on first boot.
+With `magisk` enabled, `magiskd` runs as a long-lived init service so `su` stays available.
 
 ## Connecting
 
