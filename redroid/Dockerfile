@@ -20,9 +20,16 @@ FROM cnflysky/redroid-rk3588:${REDROID_TAG} AS base
 # container that is the host's sysrq trigger, so a failed Android shutdown can
 # crash or reboot the host. Point init at a non-existent path of the same length
 # so those writes fail harmlessly instead.
+# /init 启动前 /linkerconfig 为空，run.sh 中每个动态链接的 shell/toybox 进程都会打印
+# "failed to find generated linker configuration"；这里预置最小配置占位，init 启动后
+# 会挂载 tmpfs 并生成真实配置覆盖它。
+# Before /init starts, /linkerconfig is empty, so every dynamically linked shell/toybox
+# process in run.sh warns about the missing generated linker configuration. Ship a
+# minimal placeholder; init mounts tmpfs there and replaces it with the generated config.
 FROM docker.io/library/debian:12 AS initpatch
 COPY --from=base /system/bin/init /tmp/init
-RUN sed -i 's|/proc/sysrq-trigger|/proc/sysrq-blocked|g' /tmp/init
+RUN sed -i 's|/proc/sysrq-trigger|/proc/sysrq-blocked|g' /tmp/init \
+    && printf '#\n' > /tmp/ld.config.txt
 
 # Supervisor 的加载项能力白名单无法授予 BLOCK_SUSPEND、WAKE_ALARM，且 HAOS 内核没有
 # FTRACE 导致 gpuMem BPF map 不存在。这里在构建期修补 Android 17 的三个库，去掉对应的
@@ -59,6 +66,7 @@ COPY --from=base /system/lib64/bootstrap/libm.so /apex/com.android.runtime/lib64
 COPY --from=base /system/lib64/bootstrap/libdl.so /apex/com.android.runtime/lib64/bionic/libdl.so
 COPY --from=base /system/lib64/bootstrap/libdl_android.so /apex/com.android.runtime/lib64/bionic/libdl_android.so
 COPY --from=initpatch /tmp/init /system/bin/init
+COPY --from=initpatch /tmp/ld.config.txt /linkerconfig/ld.config.txt
 COPY --from=binpatch /libs/libinputflinger.so /system/lib64/libinputflinger.so
 COPY --from=binpatch /libs/libmeminfo.so /system/lib64/libmeminfo.so
 COPY --from=binpatch /libs/libalarm_jni.so /system/lib64/libalarm_jni.so

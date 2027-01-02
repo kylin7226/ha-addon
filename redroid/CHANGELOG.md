@@ -3,6 +3,14 @@
 版本号必须与 `config.yaml` 的 `version` 一致。
 The version must match `version` in `config.yaml`.
 
+## 1.0.14
+
+- 修复启动日志中大量 `WARNING: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"`：`/init` 启动前 `/linkerconfig` 为空，`run.sh` 调用每个动态链接的 shell/toybox 进程都会告警。镜像预置最小 `/linkerconfig/ld.config.txt` 占位，init 启动后挂载 tmpfs 并生成真实配置覆盖它。
+
+### English
+
+- Fix the flood of `WARNING: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"` at startup: before `/init` runs, `/linkerconfig` is empty and every dynamically linked shell/toybox process invoked by `run.sh` warns. The image now ships a minimal `/linkerconfig/ld.config.txt` placeholder, which init replaces with the generated configuration after mounting tmpfs there.
+
 ## 1.0.13
 
 - 真正开启 Magisk root：`init.magisk.rc` 的 `post-fs-data` 改为常驻 `magiskd` service，避免 init 在 `exec` 临时 service 退出后杀掉整个 cgroup（容器 cgroup 根拒绝 daemon 迁出，返回 `EBUSY`），`magiskd` 与 `su` 保持可用，`bootloop` 计数不再累积进入安全模式。
